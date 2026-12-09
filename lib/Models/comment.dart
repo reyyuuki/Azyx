@@ -5,14 +5,14 @@ class Comment {
   final String userId;
   final String username;
   final String? avatarUrl;
-  final String commentText;
+  String commentText;
   int likes;
   int dislikes;
   int userVote;
-  final String tag;
+  String tag;
   final String createdAt;
-  final String updatedAt;
-  final bool deleted;
+  String updatedAt;
+  bool deleted;
   final int? parentId;
   final List<Comment> replies;
   Comment({
