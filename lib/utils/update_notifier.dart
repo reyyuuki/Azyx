@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_bottom_sheet.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
 import 'package:azyx/utils/utils.dart';
@@ -32,6 +32,23 @@ class UpdateNotifier extends GetxController {
     }
   }
 
+  static bool _isNewerVersion(String latest, String current) {
+    final cleanLatest = latest.replaceFirst(RegExp(r'^[vV]'), '').split('-').first;
+    final cleanCurrent = current.replaceFirst(RegExp(r'^[vV]'), '').split('-').first;
+    final latestParts = cleanLatest.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    final currentParts = cleanCurrent.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    final len = latestParts.length > currentParts.length
+        ? latestParts.length
+        : currentParts.length;
+    for (int i = 0; i < len; i++) {
+      final l = i < latestParts.length ? latestParts[i] : 0;
+      final c = i < currentParts.length ? currentParts[i] : 0;
+      if (l > c) return true;
+      if (l < c) return false;
+    }
+    return false;
+  }
+
   static Future<void> checkUpdate({bool showFeedback = false}) async {
     const url = "https://api.github.com/repos/reyyuuki/AzyX/releases/latest";
     try {
@@ -50,7 +67,7 @@ class UpdateNotifier extends GetxController {
         PackageInfo packageInfo = await PackageInfo.fromPlatform();
         String currentVersion = packageInfo.version;
         Utils.log("$latestVersion == $currentVersion");
-        if (latestVersion != currentVersion) {
+        if (_isNewerVersion(latestVersion, currentVersion)) {
           if (Get.context != null) {
             _showUpdateBottomSheet(Get.context!, changelog, releaseTitle);
           }
@@ -83,14 +100,15 @@ class UpdateNotifier extends GetxController {
           "v",
           "",
         );
-        String changelog = data['body'];
-        String releaseTitle = data['name'];
+        String changelog = data['body']?.toString() ?? '';
+        String releaseTitle = data['name']?.toString() ?? 'Update Available';
         PackageInfo packageInfo = await PackageInfo.fromPlatform();
         String currentVersion = packageInfo.version;
         Utils.log("$latestVersion == $currentVersion");
-        if (latestVersion != currentVersion) {
-          if (Get.context != null) {
-            _showUpdateBottomSheet(Get.context!, changelog, releaseTitle);
+        if (_isNewerVersion(latestVersion, currentVersion)) {
+          final targetContext = context ?? Get.context;
+          if (targetContext != null && targetContext.mounted) {
+            _showUpdateBottomSheet(targetContext, changelog, releaseTitle);
           }
         }
       }
@@ -106,38 +124,14 @@ class UpdateNotifier extends GetxController {
   ) {
     final colors = Theme.of(context).colorScheme;
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext context) {
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.68,
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border.all(color: colors.outline.withOpacity(0.08)),
-          ),
-          child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            child: AzyXGradientContainer(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: colors.outline.withOpacity(0.3),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    Row(
+    AzyxBottomSheet.show(
+      context,
+      maxHeightFactor: 0.72,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.all(10),
@@ -270,11 +264,6 @@ class UpdateNotifier extends GetxController {
                     ),
                   ],
                 ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

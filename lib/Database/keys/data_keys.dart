@@ -65,6 +65,7 @@ enum PlayerKeys {
   shadersEnabled,
   shaderTier,
   selectedShader,
+  useMediaKit,
 }
 enum CacheKeys {
   anilistHomeData,
@@ -72,5 +73,19 @@ enum CacheKeys {
 enum MetadataKeys {
   episodeMetadataEnabled,
   episodeMetadataProvider,
+}
+
+enum DiscordKeys {
+  token,
+  profile,
+  enabled,
+  hideNsfw,
+  showTimestamps,
+  animeWatchingFormat,
+  animeDetailsFormat,
+  mangaReadingFormat,
+  mangaDetailsFormat,
+  idleFormat,
+  applicationId,
 }
 

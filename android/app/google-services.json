@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "859650900287",
+    "project_id": "azyx-404",
+    "storage_bucket": "azyx-404.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:859650900287:android:b2b200adcf29474360d38a",
+        "android_client_info": {
+          "package_name": "com.rey.azyx"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAM_wUBRNXvI67cdKS07JdV6NEPPJL3G_I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

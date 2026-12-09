@@ -6,6 +6,7 @@ import 'package:azyx/Controllers/anilist_add_to_list_controller.dart';
 import 'package:azyx/Controllers/anilist_auth.dart';
 import 'package:azyx/Controllers/anilist_data_controller.dart';
 import 'package:azyx/Controllers/backup_controller.dart';
+import 'package:azyx/Controllers/discord/discord_rpc.dart';
 import 'package:azyx/Controllers/sync/gist_sync_controller.dart';
 import 'package:azyx/Controllers/local_history_controller.dart';
 import 'package:azyx/Controllers/offline_controller.dart';
@@ -24,11 +25,16 @@ import 'package:azyx/Screens/Home/home_screen.dart';
 import 'package:azyx/Screens/Library/library_screen.dart';
 import 'package:azyx/Screens/Manga/manga_screen.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
+import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:azyx/Widgets/common/custom_nav_bar.dart';
+import 'package:azyx/firebase_options.dart';
+import 'package:azyx/services/analytics_service.dart';
+import 'package:azyx/services/fcm_service.dart';
 import 'package:azyx/utils/deeplink.dart';
 import 'package:azyx/utils/register_protocol/register_protocol.dart';
 import 'package:azyx/utils/update_notifier.dart';
 import 'package:azyx/utils/utils.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -57,8 +63,25 @@ void main(List<String> args) async {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      await AzyxTitleBar.initialize();
+      PaintingBinding.instance.imageCache.maximumSize = 250;
+      PaintingBinding.instance.imageCache.maximumSizeBytes = 150 << 20;
       if (Platform.isAndroid) {
         await FlutterDisplayMode.setHighRefreshRate();
+        try {
+          final modes = await FlutterDisplayMode.supported;
+          final valid = modes
+              .where((m) =>
+                  m != DisplayMode.auto &&
+                  m.id != 0 &&
+                  m.width != 0 &&
+                  m.height != 0)
+              .toList();
+          if (valid.isNotEmpty) {
+            valid.sort((a, b) => b.refreshRate.compareTo(a.refreshRate));
+            await FlutterDisplayMode.setPreferredMode(valid.first);
+          }
+        } catch (_) {}
       }
       if (Platform.isAndroid || Platform.isIOS) {
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -74,6 +97,14 @@ void main(List<String> args) async {
         );
       }
       MediaKit.ensureInitialized();
+      final firebaseOptions = DefaultFirebaseOptions.currentPlatformOrNull;
+      if (firebaseOptions != null) {
+        try {
+          await Firebase.initializeApp(options: firebaseOptions);
+          await FcmService.init();
+          await AnalyticsService.logAppOpen();
+        } catch (_) {}
+      }
       await Database().init();
       await Hive.initFlutter();
       await Hive.openBox("offline-data");
@@ -95,6 +126,7 @@ void main(List<String> args) async {
       Get.put(LocalHistoryController());
       Get.put(BackupController());
       Get.put(GistSyncController());
+      Get.put(DiscordRPCController());
       runApp(
         MultiProvider(
           providers: [ChangeNotifierProvider(create: (_) => ThemeProvider())],
@@ -157,6 +189,7 @@ class MainApp extends StatelessWidget {
       scrollBehavior: MyCustomScrollBehavior(),
       debugShowCheckedModeBanner: false,
       theme: provider.themeData,
+      builder: AzyxTitleBar.buildWrapper,
       home: const HomePage(),
     );
   }
@@ -174,6 +207,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       deepLink();
+      UpdateNotifier.autoCheckUpdate(context);
     });
   }
 
@@ -192,27 +226,48 @@ class _HomePageState extends State<HomePage> {
 
     if (isDesktopLayout) {
       return Scaffold(
-        body: Row(
-          children: [
-            Obx(
-              () => DesktopSidebar(
-                selectedIndex: index.value,
-                onDestinationSelected: (newIndex) {
-                  index.value = newIndex;
-                },
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        body: ValueListenableBuilder<bool>(
+          valueListenable: AzyxTitleBar.isFullScreen,
+          builder: (_, fullscreen, child) {
+            return Padding(
+              padding: EdgeInsets.only(top: fullscreen ? 0.0 : 36.0),
+              child: child,
+            );
+          },
+          child: Row(
+            children: [
+              Obx(
+                () => DesktopSidebar(
+                  selectedIndex: index.value,
+                  onDestinationSelected: (newIndex) {
+                    index.value = newIndex;
+                  },
+                ),
               ),
-            ),
-            Expanded(
-              child: Obx(() => _screens[index.value]),
-            ),
-          ],
+              Expanded(
+                child: Obx(() => _screens[index.value]),
+              ),
+            ],
+          ),
         ),
       );
     }
 
     return Scaffold(
       extendBody: true,
-      body: Obx(() => _screens[index.value]),
+      body: isDesktop
+          ? ValueListenableBuilder<bool>(
+              valueListenable: AzyxTitleBar.isFullScreen,
+              builder: (_, fullscreen, child) {
+                return Padding(
+                  padding: EdgeInsets.only(top: fullscreen ? 0.0 : 36.0),
+                  child: child,
+                );
+              },
+              child: Obx(() => _screens[index.value]),
+            )
+          : Obx(() => _screens[index.value]),
       bottomNavigationBar: Obx(
         () => CustomNavBar(
           screens: _screens,
