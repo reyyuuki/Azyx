@@ -6,8 +6,8 @@ import 'package:azyx/Widgets/language.dart';
 import 'package:azyx/utils/utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:grouped_list/sliver_grouped_list.dart';
 import 'package:loading_indicator_m3e/loading_indicator_m3e.dart';
+
 class Extension extends StatefulWidget {
   final bool installed;
   final String query;
@@ -21,12 +21,14 @@ class Extension extends StatefulWidget {
   @override
   State<Extension> createState() => _ExtensionScreenState();
 }
+
 class _ExtensionScreenState extends State<Extension> {
   late final ScrollController _scrollController;
   late final TextEditingController _searchController;
   late final FocusNode _searchFocusNode;
   bool _isUpdatingAll = false;
   String _currentSearchQuery = '';
+
   @override
   void initState() {
     super.initState();
@@ -35,6 +37,7 @@ class _ExtensionScreenState extends State<Extension> {
     _searchFocusNode = FocusNode();
     _currentSearchQuery = widget.query;
   }
+
   @override
   void dispose() {
     _scrollController.dispose();
@@ -42,16 +45,19 @@ class _ExtensionScreenState extends State<Extension> {
     _searchFocusNode.dispose();
     super.dispose();
   }
+
   Future<void> _refreshData() async {
     await sourceController.fetchRepos();
-    setState(() {});
+    if (mounted) setState(() {});
     Utils.log('get extensions: ${_installedExtensions.length}');
   }
+
   void _onSearchChanged(String value) {
     setState(() {
       _currentSearchQuery = value;
     });
   }
+
   void _clearSearch() {
     _searchController.clear();
     _searchFocusNode.unfocus();
@@ -59,121 +65,286 @@ class _ExtensionScreenState extends State<Extension> {
       _currentSearchQuery = '';
     });
   }
+
   List<Source> get _allAvailableExtensions {
     final extensions = sourceController.getAvailableExtensions(widget.itemType);
     if (_currentSearchQuery.isEmpty) return extensions;
+    final q = _currentSearchQuery.toLowerCase();
     return extensions
-        .where(
-          (e) =>
-              e.name!.toLowerCase().contains(_currentSearchQuery.toLowerCase()),
-        )
+        .where((e) => (e.name ?? '').toLowerCase().contains(q))
         .toList();
   }
+
   List<Source> get _installedExtensions {
     final extensions = sourceController.getInstalledExtensions(widget.itemType);
     if (_currentSearchQuery.isEmpty) return extensions;
+    final q = _currentSearchQuery.toLowerCase();
     return extensions
-        .where(
-          (e) =>
-              e.name!.toLowerCase().contains(_currentSearchQuery.toLowerCase()),
-        )
+        .where((e) => (e.name ?? '').toLowerCase().contains(q))
         .toList();
   }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).colorScheme;
+    final cs = Theme.of(context).colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = width >= 1180 ? 3 : (width >= 720 ? 2 : 1);
+
     return RefreshIndicator.adaptive(
-      onRefresh: () => _refreshData(),
-      backgroundColor: theme.primaryContainer,
-      color: theme.onPrimaryContainer,
+      onRefresh: _refreshData,
+      backgroundColor: cs.primaryContainer,
+      color: cs.onPrimaryContainer,
       child: Column(
         children: [
-          _buildSearchBar(theme),
+          _buildSearchBar(cs),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Scrollbar(
-                interactive: true,
-                controller: _scrollController,
-                child: Obx(() {
-                  return CustomScrollView(
-                    controller: _scrollController,
-                    physics: const BouncingScrollPhysics(),
-                    slivers: [
-                      const SliverToBoxAdapter(child: SizedBox(height: 8)),
-                      if (widget.installed) ...[
-                        () {
-                          final updateEntries = _installedExtensions
-                              .where(
-                                (s) => sourceController.extensionHasUpdate(s),
-                              )
-                              .toList();
-                          final upToDateEntries = _installedExtensions
-                              .where(
-                                (s) => !sourceController.extensionHasUpdate(s),
-                              )
-                              .toList();
-                          return SliverMainAxisGroup(
-                            slivers: [
-                              if (updateEntries.isNotEmpty)
-                                _buildUpdatePendingList(updateEntries),
-                              _buildInstalledList(upToDateEntries),
-                            ],
-                          );
-                        }(),
-                      ],
-                      if (!widget.installed)
-                        _buildNotInstalledList(_allAvailableExtensions),
-                      const SliverToBoxAdapter(child: SizedBox(height: 80)),
-                    ],
-                  );
-                }),
-              ),
+            child: Scrollbar(
+              interactive: true,
+              controller: _scrollController,
+              child: Obx(() {
+                final slivers = <Widget>[
+                  const SliverToBoxAdapter(child: SizedBox(height: 6)),
+                ];
+
+                if (widget.installed) {
+                  final installed = _installedExtensions;
+                  final updateEntries = installed
+                      .where((s) => sourceController.extensionHasUpdate(s))
+                      .toList()
+                    ..sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+                  final upToDateEntries = installed
+                      .where((s) => !sourceController.extensionHasUpdate(s))
+                      .toList()
+                    ..sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+
+                  if (updateEntries.isEmpty && upToDateEntries.isEmpty) {
+                    slivers.add(_buildEmptyState(cs));
+                  } else {
+                    if (updateEntries.isNotEmpty) {
+                      slivers.addAll(
+                        _buildSectionSlivers(
+                          title: 'Updates Available',
+                          items: updateEntries,
+                          columns: columns,
+                          action: _buildUpdateAllButton(updateEntries, cs),
+                        ),
+                      );
+                    }
+                    if (upToDateEntries.isNotEmpty) {
+                      slivers.addAll(
+                        _buildSectionSlivers(
+                          title: 'Installed',
+                          items: upToDateEntries,
+                          columns: columns,
+                        ),
+                      );
+                    }
+                  }
+                } else {
+                  final available = _allAvailableExtensions;
+                  if (available.isEmpty) {
+                    slivers.add(_buildEmptyState(cs));
+                  } else {
+                    final grouped = <String, List<Source>>{};
+                    for (final item in available) {
+                      final lang = completeLanguageName(
+                        (item.lang ?? 'en').toLowerCase(),
+                      );
+                      grouped.putIfAbsent(lang, () => []).add(item);
+                    }
+                    final sortedKeys = grouped.keys.toList()..sort();
+                    for (final key in sortedKeys) {
+                      final list = grouped[key]!
+                        ..sort(
+                          (a, b) => (a.name ?? '').compareTo(b.name ?? ''),
+                        );
+                      slivers.addAll(
+                        _buildSectionSlivers(
+                          title: key,
+                          items: list,
+                          columns: columns,
+                        ),
+                      );
+                    }
+                  }
+                }
+
+                slivers.add(
+                  const SliverToBoxAdapter(child: SizedBox(height: 80)),
+                );
+
+                return CustomScrollView(
+                  controller: _scrollController,
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+                  slivers: slivers,
+                );
+              }),
             ),
           ),
         ],
       ),
     );
   }
-  Widget _buildSearchBar(ColorScheme theme) {
+
+  List<Widget> _buildSectionSlivers({
+    required String title,
+    required List<Source> items,
+    required int columns,
+    Widget? action,
+  }) {
+    return [
+      SliverToBoxAdapter(
+        child: _buildSectionHeader(
+          title: title,
+          count: items.length,
+          action: action,
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: columns == 1
+            ? SliverList.builder(
+                itemCount: items.length,
+                itemBuilder: (context, index) => ExtensionListTileWidget(
+                  source: items[index],
+                  mediaType: widget.itemType,
+                ),
+              )
+            : SliverGrid.builder(
+                itemCount: items.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 4,
+                  mainAxisExtent: 80,
+                ),
+                itemBuilder: (context, index) => ExtensionListTileWidget(
+                  source: items[index],
+                  mediaType: widget.itemType,
+                ),
+              ),
+      ),
+    ];
+  }
+
+  Widget _buildEmptyState(ColorScheme cs) {
+    final isSearching = _currentSearchQuery.isNotEmpty;
+    return SliverFillRemaining(
+      hasScrollBody: false,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 360),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 26),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHighest.withValues(alpha: 0.28),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: cs.outlineVariant.withValues(alpha: 0.14),
+                width: 0.8,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    isSearching
+                        ? Icons.search_off_rounded
+                        : Icons.extension_off_rounded,
+                    color: cs.primary,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  isSearching
+                      ? 'No matching extensions'
+                      : widget.installed
+                          ? 'No extensions installed'
+                          : 'No extensions available',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  isSearching
+                      ? 'Try a different keyword or clear the search filter.'
+                      : widget.installed
+                          ? 'Switch to the Available tab to install sources.'
+                          : 'Add a repository in Extension Manager or pull to refresh.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: cs.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchBar(ColorScheme cs) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
       decoration: BoxDecoration(
-        color: theme.surfaceContainerHighest.withOpacity(0.3),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.outline.withOpacity(0.12), width: 1),
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.34),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.16),
+          width: 0.8,
+        ),
       ),
       child: TextField(
         controller: _searchController,
         focusNode: _searchFocusNode,
         onChanged: _onSearchChanged,
         style: TextStyle(
-          color: theme.onSurface,
-          fontSize: 16,
+          color: cs.onSurface,
+          fontSize: 14.5,
           fontFamily: 'Poppins',
         ),
         decoration: InputDecoration(
           hintText: 'Search extensions...',
           hintStyle: TextStyle(
-            color: theme.onSurface.withOpacity(0.6),
-            fontSize: 16,
+            color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+            fontSize: 14.5,
             fontFamily: 'Poppins',
             fontWeight: FontWeight.w400,
           ),
-          prefixIcon: Container(
-            padding: const EdgeInsets.all(12),
-            child: Icon(Icons.search_rounded, color: theme.primary, size: 22),
+          prefixIcon: Padding(
+            padding: const EdgeInsets.only(left: 14, right: 10),
+            child: Icon(Icons.search_rounded, color: cs.primary, size: 21),
+          ),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 40,
+            minHeight: 40,
           ),
           suffixIcon: _currentSearchQuery.isNotEmpty
-              ? GestureDetector(
-                  onTap: _clearSearch,
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    child: Icon(
-                      Icons.clear_rounded,
-                      color: theme.onSurface.withOpacity(0.7),
-                      size: 20,
-                    ),
+              ? IconButton(
+                  onPressed: _clearSearch,
+                  icon: Icon(
+                    Icons.close_rounded,
+                    color: cs.onSurfaceVariant,
+                    size: 19,
                   ),
                 )
               : null,
@@ -181,46 +352,47 @@ class _ExtensionScreenState extends State<Extension> {
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 16,
+            horizontal: 14,
+            vertical: 13,
           ),
         ),
       ),
     );
   }
+
   Widget _buildSectionHeader({
     required String title,
     Widget? action,
     int? count,
   }) {
-    final theme = Theme.of(context).colorScheme;
+    final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+      padding: const EdgeInsets.fromLTRB(18, 14, 16, 6),
       child: Row(
         children: [
           Text(
-            title,
+            title.toUpperCase(),
             style: TextStyle(
-              color: theme.onSurface.withOpacity(0.55),
+              color: cs.onSurfaceVariant,
               fontFamily: 'Poppins',
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
               fontSize: 11,
-              letterSpacing: 0.8,
+              letterSpacing: 1.1,
             ),
           ),
           if (count != null) ...[
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: theme.secondaryContainer.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(6),
+                color: cs.secondaryContainer.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
                 count.toString(),
                 style: TextStyle(
-                  color: theme.onSecondaryContainer,
-                  fontWeight: FontWeight.bold,
+                  color: cs.onSecondaryContainer,
+                  fontWeight: FontWeight.w700,
                   fontFamily: 'Poppins',
                   fontSize: 10,
                 ),
@@ -233,109 +405,48 @@ class _ExtensionScreenState extends State<Extension> {
       ),
     );
   }
-  Widget _buildUpdateAllButton(List<Source> updateEntries) {
-    final theme = Theme.of(context).colorScheme;
-    return TextButton.icon(
-      onPressed: _isUpdatingAll ? null : () => _updateAllSources(updateEntries),
-      style: TextButton.styleFrom(
-        foregroundColor: theme.primary,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      icon: _isUpdatingAll
-          ? SizedBox(
-              width: 14,
-              height: 14,
-              child: LoadingIndicatorM3E(color: theme.primary),
-            )
-          : Icon(Icons.system_update_rounded, size: 14, color: theme.primary),
-      label: Text(
-        'Update All',
-        style: TextStyle(
-          fontFamily: 'Poppins',
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
-          color: theme.primary,
+
+  Widget _buildUpdateAllButton(List<Source> updateEntries, ColorScheme cs) {
+    return InkWell(
+      onTap: _isUpdatingAll ? null : () => _updateAllSources(updateEntries),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: cs.primary.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: cs.primary.withValues(alpha: 0.35),
+            width: 0.8,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_isUpdatingAll)
+              SizedBox(
+                width: 13,
+                height: 13,
+                child: LoadingIndicatorM3E(color: cs.primary),
+              )
+            else
+              Icon(Icons.system_update_rounded, size: 14, color: cs.primary),
+            const SizedBox(width: 6),
+            Text(
+              'Update All',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+                color: cs.primary,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
-  SliverGroupedListView<Source, String> _buildUpdatePendingList(
-    List<Source> updateEntries,
-  ) {
-    return SliverGroupedListView<Source, String>(
-      elements: updateEntries,
-      groupBy: (element) => "Update",
-      groupSeparatorBuilder: (groupValue) => _buildSectionHeader(
-        title: groupValue,
-        count: updateEntries.length,
-        action: _buildUpdateAllButton(updateEntries),
-      ),
-      itemBuilder: (context, Source element) =>
-          ExtensionListTileWidget(source: element, mediaType: widget.itemType),
-      groupComparator: (group1, group2) => group1.compareTo(group2),
-      itemComparator: (item1, item2) => item1.name!.compareTo(item2.name!),
-      order: GroupedListOrder.ASC,
-    );
-  }
-  SliverGroupedListView<Source, String> _buildInstalledList(
-    List<Source> installedEntries,
-  ) {
-    if (installedEntries.isEmpty) {
-      return SliverGroupedListView<Source, String>(
-        elements: [],
-        groupBy: (element) => "",
-        groupSeparatorBuilder: (_) => const SizedBox.shrink(),
-        itemBuilder: (context, element) => const SizedBox.shrink(),
-      );
-    }
-    return SliverGroupedListView<Source, String>(
-      elements: installedEntries,
-      groupBy: (element) => "Installed",
-      groupSeparatorBuilder: (groupValue) => _buildSectionHeader(
-        title: groupValue,
-        count: installedEntries.length,
-      ),
-      itemBuilder: (context, Source element) =>
-          ExtensionListTileWidget(source: element, mediaType: widget.itemType),
-      groupComparator: (group1, group2) => group1.compareTo(group2),
-      itemComparator: (item1, item2) => item1.name!.compareTo(item2.name!),
-      order: GroupedListOrder.ASC,
-    );
-  }
-  SliverGroupedListView<Source, String> _buildNotInstalledList(
-    List<Source> notInstalledEntries,
-  ) {
-    if (notInstalledEntries.isEmpty) {
-      return SliverGroupedListView<Source, String>(
-        elements: [],
-        groupBy: (element) => "",
-        groupSeparatorBuilder: (_) => const SizedBox.shrink(),
-        itemBuilder: (context, element) => const SizedBox.shrink(),
-      );
-    }
-    return SliverGroupedListView<Source, String>(
-      elements: notInstalledEntries,
-      groupBy: (element) => completeLanguageName(element.lang!.toLowerCase()),
-      groupSeparatorBuilder: (String groupByValue) {
-        final countForLanguage = notInstalledEntries
-            .where(
-              (e) =>
-                  completeLanguageName(e.lang!.toLowerCase()) == groupByValue,
-            )
-            .length;
-        return _buildSectionHeader(
-          title: groupByValue,
-          count: countForLanguage,
-        );
-      },
-      itemBuilder: (context, Source element) =>
-          ExtensionListTileWidget(source: element, mediaType: widget.itemType),
-      groupComparator: (group1, group2) => group1.compareTo(group2),
-      itemComparator: (item1, item2) => item1.name!.compareTo(item2.name!),
-      order: GroupedListOrder.ASC,
-    );
-  }
+
   Future<void> _updateAllSources(List<Source> sources) async {
     if (_isUpdatingAll || sources.isEmpty) return;
     setState(() => _isUpdatingAll = true);

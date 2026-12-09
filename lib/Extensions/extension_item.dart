@@ -1,14 +1,15 @@
-import 'dart:developer';
+import 'package:anymex_extension_runtime_bridge/Services/CloudStream/CloudStreamSourceMethods.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     hide isar;
 import 'package:azyx/Controllers/source/source_controller.dart';
-import 'package:azyx/Widgets/AlertDialogBuilder.dart';
+import 'package:azyx/Extensions/ExtensionSettings/ExtensionSettings.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_dialog.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:loading_indicator_m3e/loading_indicator_m3e.dart';
+
 class ExtensionListTileWidget extends StatefulWidget {
   final Source source;
   final ItemType mediaType;
@@ -21,12 +22,14 @@ class ExtensionListTileWidget extends StatefulWidget {
   State<ExtensionListTileWidget> createState() =>
       _ExtensionListTileWidgetState();
 }
+
 class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget>
     with SingleTickerProviderStateMixin {
   bool _isLoading = false;
   double _installProgress = 0.0;
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnimation;
+
   @override
   void initState() {
     super.initState();
@@ -34,15 +37,17 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget>
       duration: const Duration(milliseconds: 1200),
       vsync: this,
     )..repeat(reverse: true);
-    _pulseAnimation = Tween<double>(begin: 0.92, end: 1.0).animate(
+    _pulseAnimation = Tween<double>(begin: 0.94, end: 1.0).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
   }
+
   @override
   void dispose() {
     _pulseController.dispose();
     super.dispose();
   }
+
   Future<void> _handleSourceAction() async {
     setState(() {
       _isLoading = true;
@@ -73,6 +78,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget>
       }
     }
   }
+
   List<Source> get _installedExtensions {
     switch (widget.mediaType) {
       case ItemType.manga:
@@ -83,23 +89,30 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget>
         return sourceController.installedNovelExtensions;
     }
   }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).colorScheme;
+    final cs = Theme.of(context).colorScheme;
     final updateAvailable = sourceController.extensionHasUpdate(widget.source);
-    final isInstalled = _installedExtensions.any((e) => e.id == widget.source.id);
+    final isInstalled = _installedExtensions.any(
+      (e) => e.id == widget.source.id,
+    );
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
-        color: theme.surfaceContainerHighest.withOpacity(0.35),
-        borderRadius: BorderRadius.circular(14),
+        color: updateAvailable
+            ? cs.primary.withValues(alpha: 0.09)
+            : cs.surfaceContainerHighest.withValues(alpha: 0.34),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: theme.outline.withOpacity(0.1),
-          width: 1,
+          color: updateAvailable
+              ? cs.primary.withValues(alpha: 0.36)
+              : cs.outlineVariant.withValues(alpha: 0.14),
+          width: updateAvailable ? 1.0 : 0.8,
         ),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: Stack(
           children: [
             if (_isLoading)
@@ -108,40 +121,41 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget>
                 left: 0,
                 right: 0,
                 child: LinearProgressIndicator(
-                  value: _installProgress,
-                  minHeight: 2,
-                  backgroundColor: theme.surfaceContainerHighest,
-                  color: theme.primary,
+                  value: _installProgress > 0 ? _installProgress : null,
+                  minHeight: 2.5,
+                  backgroundColor: cs.surfaceContainerHighest,
+                  color: cs.primary,
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               child: Row(
                 children: [
-                  _buildIcon(theme, updateAvailable),
+                  _buildIcon(cs, updateAvailable),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          widget.source.name!,
+                          widget.source.name ?? 'Unknown',
                           style: TextStyle(
-                            color: theme.onSurface,
+                            color: cs.onSurface,
                             fontFamily: 'Poppins',
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                             fontSize: 14,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 4),
-                        _buildMeta(theme),
+                        const SizedBox(height: 5),
+                        _buildMeta(cs, updateAvailable),
                       ],
                     ),
                   ),
                   const SizedBox(width: 10),
-                  _buildActions(isInstalled, updateAvailable, theme),
+                  _buildActions(isInstalled, updateAvailable, cs),
                 ],
               ),
             ),
@@ -150,7 +164,8 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget>
       ),
     );
   }
-  Widget _buildIcon(ColorScheme theme, bool updateAvailable) {
+
+  Widget _buildIcon(ColorScheme cs, bool updateAvailable) {
     return AnimatedBuilder(
       animation: _pulseAnimation,
       builder: (context, _) {
@@ -163,8 +178,12 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget>
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: theme.primary.withOpacity(0.1),
+                  color: cs.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: cs.outlineVariant.withValues(alpha: 0.16),
+                    width: 0.7,
+                  ),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
@@ -174,33 +193,33 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget>
                           fit: BoxFit.cover,
                           placeholder: (_, __) => Icon(
                             Icons.extension_rounded,
-                            color: theme.primary,
-                            size: 22,
+                            color: cs.primary,
+                            size: 21,
                           ),
                           errorWidget: (_, __, ___) => Icon(
                             Icons.extension_rounded,
-                            color: theme.primary,
-                            size: 22,
+                            color: cs.primary,
+                            size: 21,
                           ),
                         )
                       : Icon(
                           Icons.extension_rounded,
-                          color: theme.primary,
-                          size: 22,
+                          color: cs.primary,
+                          size: 21,
                         ),
                 ),
               ),
               if (updateAvailable)
                 Positioned(
-                  top: -4,
-                  right: -4,
+                  top: -3,
+                  right: -3,
                   child: Container(
-                    width: 14,
-                    height: 14,
+                    width: 12,
+                    height: 12,
                     decoration: BoxDecoration(
-                      color: theme.error,
+                      color: cs.primary,
                       shape: BoxShape.circle,
-                      border: Border.all(color: theme.surface, width: 1.5),
+                      border: Border.all(color: cs.surface, width: 1.5),
                     ),
                   ),
                 ),
@@ -210,154 +229,237 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget>
       },
     );
   }
-  Widget _buildMeta(ColorScheme theme) {
-    return Row(
+
+  Widget _buildMeta(ColorScheme cs, bool updateAvailable) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
-            color: theme.secondaryContainer.withOpacity(0.5),
+            color: cs.secondaryContainer.withValues(alpha: 0.45),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
-            "v${widget.source.version!}",
+            'v${widget.source.version ?? '1.0'}',
             style: TextStyle(
-              color: theme.onSecondaryContainer,
+              color: cs.onSecondaryContainer,
               fontFamily: 'Poppins',
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
               fontSize: 10,
             ),
           ),
         ),
-        const SizedBox(width: 6),
         Container(
           width: 20,
           height: 20,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
-            color: theme.surfaceContainerHighest.withOpacity(0.6),
+            borderRadius: BorderRadius.circular(5),
+            color: cs.surfaceContainerHighest.withValues(alpha: 0.65),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(5),
             child: CachedNetworkImage(
               imageUrl: widget.source.managerIcon,
               fit: BoxFit.cover,
               placeholder: (_, __) => Icon(
                 Icons.extension,
-                color: theme.onSurface.withOpacity(0.5),
+                color: cs.onSurface.withValues(alpha: 0.5),
                 size: 12,
               ),
               errorWidget: (_, __, ___) => Icon(
                 Icons.extension,
-                color: theme.onSurface.withOpacity(0.5),
+                color: cs.onSurface.withValues(alpha: 0.5),
                 size: 12,
               ),
             ),
           ),
         ),
-        if (widget.source.isNsfw ?? false) ...[
-          const SizedBox(width: 6),
+        if (updateAvailable)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color: theme.errorContainer.withOpacity(0.4),
+              color: cs.primary.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              "18+",
+              'Update',
               style: TextStyle(
-                color: theme.onErrorContainer,
+                color: cs.primary,
                 fontFamily: 'Poppins',
-                fontWeight: FontWeight.bold,
-                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                fontSize: 9.5,
               ),
             ),
           ),
-        ],
+        if (widget.source.isNsfw ?? false)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: cs.errorContainer.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              '18+',
+              style: TextStyle(
+                color: cs.onErrorContainer,
+                fontFamily: 'Poppins',
+                fontWeight: FontWeight.w700,
+                fontSize: 9.5,
+              ),
+            ),
+          ),
       ],
     );
   }
-  Widget _buildActions(
-    bool isInstalled,
-    bool updateAvailable,
-    ColorScheme theme,
-  ) {
-    if (_isLoading && !isInstalled) {
+
+  Widget _buildActions(bool isInstalled, bool updateAvailable, ColorScheme cs) {
+    if (_isLoading) {
       return SizedBox(
-        width: 20,
-        height: 20,
-        child: LoadingIndicatorM3E(color: theme.primary),
+        width: 36,
+        height: 36,
+        child: Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: LoadingIndicatorM3E(color: cs.primary),
+          ),
+        ),
       );
     }
     if (!isInstalled) {
-      return IconButton(
-        onPressed: _handleSourceAction,
-        icon: Icon(Icons.download_rounded, color: theme.primary, size: 22),
-        style: IconButton.styleFrom(
-          backgroundColor: theme.primary.withOpacity(0.1),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+      return Tooltip(
+        message: 'Install',
+        child: InkWell(
+          onTap: _handleSourceAction,
+          borderRadius: BorderRadius.circular(11),
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: cs.primary.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(
+                color: cs.primary.withValues(alpha: 0.35),
+                width: 0.8,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Icon(Icons.download_rounded, color: cs.primary, size: 20),
           ),
-          padding: const EdgeInsets.all(8),
         ),
       );
     }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_isLoading)
-          const SizedBox(
-            width: 20,
-            height: 20,
-            child: LoadingIndicatorM3E(),
-          )
-        else
-          IconButton(
-            onPressed: () => _onInstalledTap(updateAvailable),
-            padding: const EdgeInsets.all(8),
-            style: IconButton.styleFrom(
-              backgroundColor: updateAvailable
-                  ? theme.primary.withOpacity(0.1)
-                  : theme.errorContainer.withOpacity(0.2),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+        Tooltip(
+          message: 'Settings',
+          child: InkWell(
+            onTap: _openSettings,
+            borderRadius: BorderRadius.circular(11),
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.18),
+                  width: 0.8,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Broken.setting_2,
+                color: cs.onSurfaceVariant,
+                size: 17,
               ),
             ),
-            icon: Icon(
-              updateAvailable ? Icons.update_rounded : Broken.trash,
-              color: updateAvailable ? theme.primary : theme.error,
-              size: 18,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Tooltip(
+          message: updateAvailable ? 'Update' : 'Remove',
+          child: InkWell(
+            onTap: () => _onInstalledTap(updateAvailable),
+            borderRadius: BorderRadius.circular(11),
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: updateAvailable
+                    ? cs.primary.withValues(alpha: 0.14)
+                    : cs.errorContainer.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: updateAvailable
+                      ? cs.primary.withValues(alpha: 0.35)
+                      : cs.error.withValues(alpha: 0.25),
+                  width: 0.8,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                updateAvailable
+                    ? Icons.system_update_alt_rounded
+                    : Broken.trash,
+                color: updateAvailable ? cs.primary : cs.error,
+                size: 17,
+              ),
             ),
           ),
+        ),
       ],
     );
   }
-  void _onInstalledTap(bool updateAvailable) {
+
+  Future<void> _openSettings() async {
+    final source = widget.source;
+    if (source is CloudStreamSource && source.hasSettings) {
+      await CloudStreamSourceMethods(source).openNativeSettings();
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SourcePreferenceScreen(source: source),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onInstalledTap(bool updateAvailable) async {
     if (updateAvailable) {
       setState(() => _isLoading = true);
-      widget.source.update().then((_) {
-        return sourceController.fetchRepos();
-      }).catchError((e) {
+      try {
+        await widget.source.update();
+        await sourceController.fetchRepos();
+      } catch (e) {
         azyxSnackBar(e.toString());
-      }).whenComplete(() {
+      } finally {
         if (mounted) setState(() => _isLoading = false);
-      });
-    } else {
-      AlertDialogBuilder(context)
-        ..setTitle("Remove Extension")
-        ..setMessage("Remove ${widget.source.name}?")
-        ..setPositiveButton("Remove", () async {
-          if (!mounted) return;
-          setState(() => _isLoading = true);
-          try {
-            await widget.source.uninstall();
-          } catch (e) {
-            azyxSnackBar('$e');
-          }
-          if (mounted) setState(() => _isLoading = false);
-        })
-        ..setNegativeButton("Cancel", () => Get.back())
-        ..show();
+      }
+      return;
+    }
+
+    final confirmed = await AzyxDialog.confirm(
+      context,
+      title: 'Remove Extension',
+      message: 'Remove ${widget.source.name ?? 'this extension'}?',
+      icon: Broken.trash,
+      confirmLabel: 'Remove',
+      isDestructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      await widget.source.uninstall();
+    } catch (e) {
+      azyxSnackBar('$e');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 }

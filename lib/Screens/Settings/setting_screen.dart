@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'package:azyx/Database/isar_models/key_value.dart';
+import 'package:azyx/Database/keys/data_keys.dart';
+import 'package:azyx/Database/kv_helper.dart';
 import 'package:azyx/Screens/Anime/Watch/Watchium/watchium_service.dart';
 import 'package:azyx/Screens/Anime/Watch/Watchium/widgets/watchium_sheet.dart';
 import 'package:azyx/Screens/Settings/Pages/backup_setting.dart';
@@ -6,7 +9,10 @@ import 'package:azyx/Screens/Settings/Pages/episode_metadata_settings.dart';
 import 'package:azyx/Screens/Settings/Pages/subtitle_settings.dart';
 import 'package:azyx/Screens/Settings/Pages/theme_setting.dart';
 import 'package:azyx/Screens/Settings/Pages/ui_settings.dart';
+import 'package:azyx/Screens/Settings/sub_settings/settings_discord.dart';
 import 'package:azyx/Extensions/plugin_manager.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_bottom_sheet.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_dialog.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
@@ -142,6 +148,44 @@ class _SettingScreenState extends State<SettingScreen> {
                 );
               },
               pageBuilder: (_, __, ___) => const SubtitleSettingsPage(),
+            ),
+          );
+        },
+      ),
+      if (Platform.isAndroid || Platform.isIOS)
+        SettingItemData(
+          section: "APPEARANCE & UI",
+          title: "Player Engine",
+          subtitle: PlayerKeys.useMediaKit.get<bool>(true)
+              ? "MediaKit (mpv) • Anime4K Shaders"
+              : "AirPlayer / Native (ExoPlayer & AVPlayer)",
+          icon: Icons.play_circle_outline_rounded,
+          iconColor: (theme) => theme.colorScheme.primary,
+          onTap: (ctx) => _showPlayerEngineSheet(ctx),
+        ),
+      SettingItemData(
+        section: "EXTENSIONS",
+        title: "Discord Rich Presence",
+        subtitle: "Connect Discord & customize anime/manga activity status",
+        icon: Icons.discord,
+        iconColor: (theme) => const Color(0xFF5865F2),
+        onTap: (ctx) {
+          Navigator.push(
+            ctx,
+            PageRouteBuilder(
+              transitionDuration: const Duration(milliseconds: 300),
+              transitionsBuilder: (ctx, animation, _, child) {
+                return SlideTransition(
+                  position: animation.drive(
+                    Tween(
+                      begin: const Offset(1, 0),
+                      end: Offset.zero,
+                    ).chain(CurveTween(curve: Curves.easeOutCubic)),
+                  ),
+                  child: child,
+                );
+              },
+              pageBuilder: (_, __, ___) => const SettingsDiscord(),
             ),
           );
         },
@@ -683,90 +727,89 @@ class _SettingScreenState extends State<SettingScreen> {
     }
   }
 
-  void openDialogBox(BuildContext context) {
+  void openDialogBox(BuildContext context) async {
+    final confirmed = await AzyxDialog.confirm(
+      context,
+      title: "Clear App Cache",
+      message:
+          "This will clear temporary image cache, cached network files, and reset cached app settings. Your watch history and downloads will be preserved.",
+      confirmLabel: "Clear Cache",
+      icon: Broken.trash,
+      isDestructive: true,
+    );
+    if (confirmed && context.mounted) {
+      await _clearAppCache(context);
+    }
+  }
+
+  void _showPlayerEngineSheet(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return Dialog(
-          backgroundColor: colorScheme.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.2)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: colorScheme.error.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Broken.trash,
-                        color: colorScheme.error,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const AzyXText(
-                      text: "Clear App Cache",
-                      fontSize: 18,
-                      fontVariant: FontVariant.bold,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                AzyXText(
-                  text:
-                      "This will clear temporary image cache, cached network files, and reset cached app settings. Your watch history and downloads will be preserved.",
-                  fontSize: 13,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: colorScheme.onSurface,
-                      ),
-                      onPressed: () => Navigator.pop(context),
-                      child: const AzyXText(text: "Cancel"),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colorScheme.error,
-                        foregroundColor: colorScheme.onError,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () async {
-                        Navigator.pop(context);
-                        await _clearAppCache(context);
-                      },
-                      child: AzyXText(
-                        text: "Clear Cache",
-                        fontVariant: FontVariant.bold,
-                        color: colorScheme.onError,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+    final useMediaKit = PlayerKeys.useMediaKit.get<bool>(true);
+    AzyxBottomSheet.show(
+      context,
+      title: "Player Engine",
+      subtitle: "Choose playback backend for anime",
+      icon: Icons.play_circle_outline_rounded,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
+            leading: const Icon(Icons.tune_rounded),
+            title: const AzyXText(
+              text: "MediaKit (mpv)",
+              fontVariant: FontVariant.bold,
+              fontSize: 14,
+            ),
+            subtitle: Text(
+              "Supports Anime4K shaders & color profiles",
+              style: TextStyle(
+                fontSize: 12,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            trailing: useMediaKit
+                ? Icon(Icons.check_circle_rounded, color: colorScheme.primary)
+                : null,
+            onTap: () {
+              PlayerKeys.useMediaKit.set<bool>(true);
+              Navigator.pop(context);
+              setState(() {});
+            },
           ),
-        );
-      },
+          const SizedBox(height: 6),
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            leading: const Icon(Icons.airplay_rounded),
+            title: const AzyXText(
+              text: "AirPlayer / Native",
+              fontVariant: FontVariant.bold,
+              fontSize: 14,
+            ),
+            subtitle: Text(
+              Platform.isIOS
+                  ? "AVPlayer with AirPlay & Picture-in-Picture"
+                  : "Native ExoPlayer with Picture-in-Picture",
+              style: TextStyle(
+                fontSize: 12,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            trailing: !useMediaKit
+                ? Icon(Icons.check_circle_rounded, color: colorScheme.primary)
+                : null,
+            onTap: () {
+              PlayerKeys.useMediaKit.set<bool>(false);
+              Navigator.pop(context);
+              setState(() {});
+            },
+          ),
+        ],
+      ),
     );
   }
 }
