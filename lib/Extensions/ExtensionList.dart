@@ -1,9 +1,13 @@
+import 'dart:io';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    hide isar;
+    hide isar, Extension;
+import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
+    as bridge show Extension;
 import 'package:azyx/Controllers/source/source_controller.dart';
 import 'package:azyx/Extensions/extension_item.dart';
 import 'package:azyx/Widgets/language.dart';
 import 'package:azyx/utils/utils.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:loading_indicator_m3e/loading_indicator_m3e.dart';
@@ -28,6 +32,7 @@ class _ExtensionScreenState extends State<Extension> {
   late final FocusNode _searchFocusNode;
   bool _isUpdatingAll = false;
   String _currentSearchQuery = '';
+  String _selectedManagerId = 'all';
 
   @override
   void initState() {
@@ -66,23 +71,56 @@ class _ExtensionScreenState extends State<Extension> {
     });
   }
 
+  bool _matchesFilter(Source source) {
+    if (_selectedManagerId != 'all') {
+      final mid = (source.managerId ?? '').toLowerCase();
+      final target = _selectedManagerId.toLowerCase();
+      final matchesManager =
+          mid.isNotEmpty &&
+          (mid == target || mid.contains(target) || target.contains(mid));
+      if (!matchesManager) return false;
+    }
+    if (_currentSearchQuery.isNotEmpty) {
+      final q = _currentSearchQuery.toLowerCase();
+      if (!(source.name ?? '').toLowerCase().contains(q)) return false;
+    }
+    return true;
+  }
+
   List<Source> get _allAvailableExtensions {
     final extensions = sourceController.getAvailableExtensions(widget.itemType);
-    if (_currentSearchQuery.isEmpty) return extensions;
-    final q = _currentSearchQuery.toLowerCase();
-    return extensions
-        .where((e) => (e.name ?? '').toLowerCase().contains(q))
-        .toList();
+    return extensions.where(_matchesFilter).toList();
   }
 
   List<Source> get _installedExtensions {
     final extensions = sourceController.getInstalledExtensions(widget.itemType);
-    if (_currentSearchQuery.isEmpty) return extensions;
-    final q = _currentSearchQuery.toLowerCase();
-    return extensions
-        .where((e) => (e.name ?? '').toLowerCase().contains(q))
-        .toList();
+    return extensions.where(_matchesFilter).toList();
   }
+
+  List<bridge.Extension> get _supportedManagers {
+    if (!sourceController.isExtensionManagerInitialized.value) return const [];
+    return sourceController.extensionManager.managers.where((m) {
+      if (!Platform.isAndroid && (m.id == 'aniyomi' || m.id == 'cloudstream')) {
+        return false;
+      }
+      return switch (widget.itemType) {
+        ItemType.anime => m.supportsAnime,
+        ItemType.manga => m.supportsManga,
+        ItemType.novel => m.supportsNovel,
+      };
+    }).toList();
+  }
+
+  String _managerLabel(bridge.Extension m) => switch (m.id) {
+        'mangayomi' => 'MangaYomi',
+        'aniyomi' => 'Aniyomi',
+        'aniyomi-desktop' => 'Aniyomi',
+        'sora' => 'Sora',
+        'cloudstream' => 'CloudStream',
+        'kotatsu' => 'Kotatsu',
+        'kotatsu-desktop' => 'Kotatsu',
+        _ => m.name,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +135,7 @@ class _ExtensionScreenState extends State<Extension> {
       child: Column(
         children: [
           _buildSearchBar(cs),
+          _buildSourceTypeChips(cs),
           Expanded(
             child: Scrollbar(
               interactive: true,
@@ -188,6 +227,41 @@ class _ExtensionScreenState extends State<Extension> {
     );
   }
 
+  Widget _buildSourceTypeChips(ColorScheme cs) {
+    return Obx(() {
+      final managers = _supportedManagers;
+      if (managers.isEmpty) return const SizedBox.shrink();
+      return SizedBox(
+        height: 40,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          physics: const BouncingScrollPhysics(),
+          children: [
+            _SourceFilterChip(
+              label: 'All',
+              icon: Icons.extension_rounded,
+              isSelected: _selectedManagerId == 'all',
+              onTap: () => setState(() => _selectedManagerId = 'all'),
+            ),
+            ...managers.map((m) {
+              final id = m.id;
+              return Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: _SourceFilterChip(
+                  label: _managerLabel(m),
+                  iconUrl: m.icon,
+                  isSelected: _selectedManagerId == id,
+                  onTap: () => setState(() => _selectedManagerId = id),
+                ),
+              );
+            }),
+          ],
+        ),
+      );
+    });
+  }
+
   List<Widget> _buildSectionSlivers({
     required String title,
     required List<Source> items,
@@ -230,7 +304,8 @@ class _ExtensionScreenState extends State<Extension> {
   }
 
   Widget _buildEmptyState(ColorScheme cs) {
-    final isSearching = _currentSearchQuery.isNotEmpty;
+    final isFiltered =
+        _currentSearchQuery.isNotEmpty || _selectedManagerId != 'all';
     return SliverFillRemaining(
       hasScrollBody: false,
       child: Center(
@@ -259,7 +334,7 @@ class _ExtensionScreenState extends State<Extension> {
                   ),
                   alignment: Alignment.center,
                   child: Icon(
-                    isSearching
+                    isFiltered
                         ? Icons.search_off_rounded
                         : Icons.extension_off_rounded,
                     color: cs.primary,
@@ -268,7 +343,7 @@ class _ExtensionScreenState extends State<Extension> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  isSearching
+                  isFiltered
                       ? 'No matching extensions'
                       : widget.installed
                           ? 'No extensions installed'
@@ -282,8 +357,8 @@ class _ExtensionScreenState extends State<Extension> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  isSearching
-                      ? 'Try a different keyword or clear the search filter.'
+                  isFiltered
+                      ? 'Try a different source type or clear the search filter.'
                       : widget.installed
                           ? 'Switch to the Available tab to install sources.'
                           : 'Add a repository in Extension Manager or pull to refresh.',
@@ -304,7 +379,7 @@ class _ExtensionScreenState extends State<Extension> {
 
   Widget _buildSearchBar(ColorScheme cs) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.34),
         borderRadius: BorderRadius.circular(16),
@@ -462,5 +537,82 @@ class _ExtensionScreenState extends State<Extension> {
     } finally {
       if (mounted) setState(() => _isUpdatingAll = false);
     }
+  }
+}
+
+class _SourceFilterChip extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final String? iconUrl;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _SourceFilterChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+    this.icon,
+    this.iconUrl,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? cs.primary.withValues(alpha: 0.16)
+              : cs.surfaceContainerHighest.withValues(alpha: 0.3),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected
+                ? cs.primary.withValues(alpha: 0.55)
+                : cs.outlineVariant.withValues(alpha: 0.14),
+            width: isSelected ? 1.0 : 0.7,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (iconUrl != null && iconUrl!.isNotEmpty)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: CachedNetworkImage(
+                  imageUrl: iconUrl!,
+                  width: 16,
+                  height: 16,
+                  fit: BoxFit.cover,
+                  errorWidget: (_, __, ___) => Icon(
+                    Icons.extension_rounded,
+                    size: 15,
+                    color: isSelected ? cs.primary : cs.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else if (icon != null)
+              Icon(
+                icon,
+                size: 15,
+                color: isSelected ? cs.primary : cs.onSurfaceVariant,
+              ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? cs.primary : cs.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
