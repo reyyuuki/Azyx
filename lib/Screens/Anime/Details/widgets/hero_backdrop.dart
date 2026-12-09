@@ -5,14 +5,9 @@ import 'package:flutter/material.dart';
 class HeroBackdrop extends StatelessWidget {
   final String? bannerUrl;
   final String? coverUrl;
-  final double height;
+  final double? height;
 
-  const HeroBackdrop({
-    super.key,
-    this.bannerUrl,
-    this.coverUrl,
-    required this.height,
-  });
+  const HeroBackdrop({super.key, this.bannerUrl, this.coverUrl, this.height});
 
   @override
   Widget build(BuildContext context) {
@@ -35,8 +30,8 @@ class HeroBackdrop extends StatelessWidget {
                   child: BakedBlurImage(
                     url: imageUrl,
                     fallbackUrl: coverUrl,
-                    blurSigma: 12.0,
-                    opacity: 0.58,
+                    blurSigma: 18.0,
+                    opacity: 0.72,
                   ),
                 ),
               ),
@@ -45,10 +40,7 @@ class HeroBackdrop extends StatelessWidget {
                 gradient: RadialGradient(
                   center: const Alignment(-0.7, -0.6),
                   radius: 0.9,
-                  colors: [
-                    tones.glow,
-                    Colors.transparent,
-                  ],
+                  colors: [tones.glow, Colors.transparent],
                   stops: const [0.0, 0.7],
                 ),
               ),
@@ -59,11 +51,11 @@ class HeroBackdrop extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    colorScheme.surface.withValues(alpha: 0.15),
-                    colorScheme.surface.withValues(alpha: 0.85),
-                    colorScheme.surface,
+                    colorScheme.surface.withValues(alpha: 0.12),
+                    colorScheme.surface.withValues(alpha: 0.42),
+                    colorScheme.surface.withValues(alpha: 0.74),
                   ],
-                  stops: const [0.0, 0.7, 0.96],
+                  stops: const [0.0, 0.5, 1.0],
                 ),
               ),
             ),

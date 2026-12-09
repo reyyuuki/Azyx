@@ -75,11 +75,6 @@ class _SynopsisBlockState extends State<SynopsisBlock> {
               ],
             ),
           ),
-        Text(
-          'Synopsis',
-          style: AzTokens.h2(context),
-        ),
-        const SizedBox(height: 14),
         if (widget.isLoading &&
             (widget.media.description == null ||
                 widget.media.description!.isEmpty))
@@ -88,6 +83,11 @@ class _SynopsisBlockState extends State<SynopsisBlock> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  'Synopsis',
+                  style: AzTokens.h2(context),
+                ),
+                const SizedBox(height: 14),
                 Container(
                   width: double.infinity,
                   height: 14,
@@ -123,32 +123,38 @@ class _SynopsisBlockState extends State<SynopsisBlock> {
         else
           Container(
             width: double.infinity,
-            constraints: const BoxConstraints(maxWidth: 720),
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest
-                  .withValues(alpha: 0.35),
-              borderRadius: BorderRadius.circular(AzTokens.radiusCards),
-              border: Border.all(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
-                width: 0.8,
-              ),
-            ),
+            padding: const EdgeInsets.all(24),
+            decoration: AzTokens.frostedDecoration(context, radius: 26),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  cleanDesc,
-                  maxLines: _isExpanded ? null : 5,
-                  overflow:
-                      _isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
-                  style: AzTokens.body(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
-                    size: 14.5,
-                    height: 1.6,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Synopsis',
+                      style: AzTokens.h2(context),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      cleanDesc,
+                      maxLines: _isExpanded ? null : 5,
+                      overflow: _isExpanded
+                          ? TextOverflow.visible
+                          : TextOverflow.ellipsis,
+                      style: AzTokens.body(
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.9,
+                        ),
+                        size: 14.5,
+                        height: 1.65,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Material(
                   color: tones.soft,
                   borderRadius: BorderRadius.circular(20),

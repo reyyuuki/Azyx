@@ -20,7 +20,7 @@ class AzTokens {
   static const double radiusBottomSheet = 28.0;
   static const double radiusSearchBox = 26.0;
 
-  static const double contentMaxWidth = 1180.0;
+  static const double contentMaxWidth = double.infinity;
   static const double contentPaddingHorizontal = 24.0;
   static const double horizontalPadding = 24.0;
   static const double heroTopPadding = 96.0;
@@ -32,6 +32,36 @@ class AzTokens {
 
   static bool isExpanded(BuildContext context) =>
       MediaQuery.of(context).size.width >= breakpointExpanded;
+
+  static double pageHorizontalPadding(BuildContext context) {
+    final w = MediaQuery.of(context).size.width;
+    if (w < 680) return 18.0;
+    if (w >= breakpointExpanded) return 36.0;
+    return horizontalPadding;
+  }
+
+  static double pageSectionGap(BuildContext context) =>
+      MediaQuery.of(context).size.width < 680 ? 32.0 : sectionGap;
+
+  static BoxDecoration frostedDecoration(
+    BuildContext context, {
+    double radius = radiusCards,
+    bool darker = false,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseColor = darker
+        ? cs.surfaceContainer.withValues(alpha: isDark ? 0.84 : 0.94)
+        : cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.24 : 0.72);
+    final borderColor = isDark
+        ? cs.onSurface.withValues(alpha: 0.08)
+        : cs.outlineVariant.withValues(alpha: 0.25);
+    return BoxDecoration(
+      color: baseColor,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: borderColor, width: 1.0),
+    );
+  }
 
   static double coverWidth(double screenWidth) {
     return max(128.0, min(0.22 * screenWidth, 220.0));

@@ -28,52 +28,49 @@ class CharacterGrid extends StatelessWidget {
         Text('Characters', style: AzTokens.h2(context)),
         const SizedBox(height: 18),
         SizedBox(
-          height: 162,
+          height: 92,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             itemCount: list.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 18),
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final character = list[index];
               final role = AzFormatters.capitalize(character.role);
               final vaName = character.voiceActorName;
-              final subtitleParts = <String>[
-                if (role.isNotEmpty) role,
-                if (vaName != null && vaName.isNotEmpty) vaName,
-              ];
-              final subtitle = subtitleParts.join(' · ');
 
-              return SizedBox(
-                width: 106,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+              return Container(
+                width: 256,
+                padding: const EdgeInsets.all(14),
+                decoration: AzTokens.frostedDecoration(context, radius: 20),
+                child: Row(
                   children: [
                     Container(
-                      width: 86,
-                      height: 86,
-                      padding: const EdgeInsets.all(2.5),
+                      width: 58,
+                      height: 58,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: theme.colorScheme.outlineVariant
-                              .withValues(alpha: 0.35),
-                          width: 1.2,
+                          color: Colors.white.withValues(alpha: 0.18),
+                          width: 2,
                         ),
                       ),
                       child: ClipOval(
-                        child: character.image != null &&
+                        child:
+                            character.image != null &&
                                 character.image!.isNotEmpty
                             ? CachedNetworkImage(
                                 imageUrl: character.image!,
                                 fit: BoxFit.cover,
                                 placeholder: (_, __) => Container(
                                   color: theme
-                                      .colorScheme.surfaceContainerHighest,
+                                      .colorScheme
+                                      .surfaceContainerHighest,
                                 ),
                                 errorWidget: (_, __, ___) => Container(
                                   color: theme
-                                      .colorScheme.surfaceContainerHighest,
+                                      .colorScheme
+                                      .surfaceContainerHighest,
                                   child: Icon(
                                     Icons.person_rounded,
                                     color: theme.colorScheme.onSurfaceVariant,
@@ -90,32 +87,50 @@ class CharacterGrid extends StatelessWidget {
                               ),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      character.name ?? 'Unknown',
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: AzTokens.body(
-                        color: theme.colorScheme.onSurface,
-                        weight: FontWeight.w600,
-                        size: 13,
-                        height: 1.25,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            character.name ?? 'Unknown',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AzTokens.body(
+                              color: theme.colorScheme.onSurface,
+                              weight: FontWeight.w600,
+                              size: 14.5,
+                              height: 1.3,
+                            ),
+                          ),
+                          if (role.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              role,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AzTokens.caption(
+                                theme.colorScheme.onSurfaceVariant,
+                                12.5,
+                              ),
+                            ),
+                          ],
+                          if (vaName != null && vaName.isNotEmpty) ...[
+                            const SizedBox(height: 1),
+                            Text(
+                              'Voiced by $vaName',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AzTokens.caption(
+                                theme.colorScheme.onSurfaceVariant,
+                                12.0,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: AzTokens.caption(
-                          theme.colorScheme.onSurfaceVariant,
-                          11.5,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               );

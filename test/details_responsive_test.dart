@@ -69,7 +69,6 @@ void main() {
     );
 
     expect(find.text('Attack on Titan'), findsOneWidget);
-    expect(find.text('進撃の巨人'), findsOneWidget);
     expect(find.text('Finished'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -125,7 +124,7 @@ void main() {
 
     expect(find.text('Attack on Titan'), findsOneWidget);
     expect(find.text('Start watching'), findsOneWidget);
-    expect(find.text('Add to list'), findsOneWidget);
+    expect(find.byTooltip('Add to list'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

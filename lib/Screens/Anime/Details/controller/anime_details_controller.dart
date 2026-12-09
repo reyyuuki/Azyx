@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'dart:math' hide log;
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:azyx/Controllers/anilist_data_controller.dart';
+import 'package:azyx/Controllers/discord/discord_rpc.dart';
 import 'package:azyx/Controllers/local_history_controller.dart';
 import 'package:azyx/Controllers/services/episode_metadata_service.dart';
 import 'package:azyx/Controllers/services/models/base_service.dart';
@@ -100,6 +101,9 @@ class AnimeDetailsController extends GetxController {
     SourceMapper.interruptMapping();
     sourceController.cancelInProgress('search');
     sourceController.cancelInProgress('detail');
+    if (Get.isRegistered<DiscordRPCController>()) {
+      DiscordRPCController.instance.updateBrowsingPresence();
+    }
     super.onClose();
   }
 
@@ -128,7 +132,7 @@ class AnimeDetailsController extends GetxController {
   }
 
   Future<void> _loadSplitData(int animeId) async {
-    isLoading.value = mediaData.value.title == null || mediaData.value.title == '??';
+    isLoading.value = true;
 
     Future.microtask(() async {
       _fetchContentFromSource();
@@ -141,6 +145,11 @@ class AnimeDetailsController extends GetxController {
       if (primaryData.id != null) {
         _mergeMedia(primaryData);
         _syncInitialStatus(primaryData);
+        if (Get.isRegistered<DiscordRPCController>()) {
+          DiscordRPCController.instance.updateMediaPresence(
+            media: mediaData.value,
+          );
+        }
       }
     } catch (e) {
       log('serviceHandler.fetchAnimeDetails error: $e');
@@ -149,7 +158,9 @@ class AnimeDetailsController extends GetxController {
     }
 
     try {
-      final secondary = await anilistDataController.fetchAnilistAnimeDetails(animeId);
+      final secondary = await anilistDataController.fetchAnilistAnimeDetails(
+        animeId,
+      );
       _mergeSecondaryData(secondary);
       if (episodesList.isEmpty && !isFetchingEpisodes.value) {
         _fetchContentFromSource();
@@ -170,7 +181,9 @@ class AnimeDetailsController extends GetxController {
     final cur = mediaData.value;
     mediaData.value = AnilistMediaData(
       id: fresh.id ?? cur.id,
-      title: (fresh.title != null && fresh.title != '??') ? fresh.title : cur.title,
+      title: (fresh.title != null && fresh.title != '??')
+          ? fresh.title
+          : cur.title,
       titleRomaji: fresh.titleRomaji ?? cur.titleRomaji,
       titleNative: fresh.titleNative ?? cur.titleNative,
       episodes: fresh.episodes ?? cur.episodes,
@@ -240,9 +253,15 @@ class AnimeDetailsController extends GetxController {
       status: cur.status ?? sec.status,
       popularity: cur.popularity ?? sec.popularity,
       timeUntilAiring: cur.timeUntilAiring ?? sec.timeUntilAiring,
-      genres: (cur.genres != null && cur.genres!.isNotEmpty) ? cur.genres : sec.genres,
-      synonyms: (cur.synonyms != null && cur.synonyms!.isNotEmpty) ? cur.synonyms : sec.synonyms,
-      studios: (cur.studios != null && cur.studios!.isNotEmpty) ? cur.studios : sec.studios,
+      genres: (cur.genres != null && cur.genres!.isNotEmpty)
+          ? cur.genres
+          : sec.genres,
+      synonyms: (cur.synonyms != null && cur.synonyms!.isNotEmpty)
+          ? cur.synonyms
+          : sec.synonyms,
+      studios: (cur.studios != null && cur.studios!.isNotEmpty)
+          ? cur.studios
+          : sec.studios,
       season: cur.season ?? sec.season,
       duration: cur.duration ?? sec.duration,
       source: cur.source ?? sec.source,
@@ -250,14 +269,17 @@ class AnimeDetailsController extends GetxController {
       endDate: cur.endDate ?? sec.endDate,
       trailerUrl: cur.trailerUrl ?? sec.trailerUrl,
       trailerThumbnail: cur.trailerThumbnail ?? sec.trailerThumbnail,
-      pictures: (cur.pictures != null && cur.pictures!.isNotEmpty) ? cur.pictures : sec.pictures,
+      pictures: (cur.pictures != null && cur.pictures!.isNotEmpty)
+          ? cur.pictures
+          : sec.pictures,
       characters: (sec.characters != null && sec.characters!.isNotEmpty)
           ? sec.characters
           : cur.characters,
       relations: (sec.relations != null && sec.relations!.isNotEmpty)
           ? sec.relations
           : cur.relations,
-      recommendations: (sec.recommendations != null && sec.recommendations!.isNotEmpty)
+      recommendations:
+          (sec.recommendations != null && sec.recommendations!.isNotEmpty)
           ? sec.recommendations
           : cur.recommendations,
       servicesType: cur.servicesType ?? sec.servicesType,
@@ -275,10 +297,12 @@ class AnimeDetailsController extends GetxController {
       tagsList: (sec.tagsList != null && sec.tagsList!.isNotEmpty)
           ? sec.tagsList
           : cur.tagsList,
-      scoreDistribution: (sec.scoreDistribution != null && sec.scoreDistribution!.isNotEmpty)
+      scoreDistribution:
+          (sec.scoreDistribution != null && sec.scoreDistribution!.isNotEmpty)
           ? sec.scoreDistribution
           : cur.scoreDistribution,
-      statusDistribution: (sec.statusDistribution != null && sec.statusDistribution!.isNotEmpty)
+      statusDistribution:
+          (sec.statusDistribution != null && sec.statusDistribution!.isNotEmpty)
           ? sec.statusDistribution
           : cur.statusDistribution,
       mediaListEntry: cur.mediaListEntry ?? sec.mediaListEntry,
@@ -301,7 +325,9 @@ class AnimeDetailsController extends GetxController {
   void _syncInitialStatus(AnilistMediaData media) {
     isFavourite.value = media.isFavourite ?? false;
     if (media.mediaListEntry != null && media.mediaListEntry!.status != null) {
-      listStatus.value = _mapAniListStatusToDisplay(media.mediaListEntry!.status!);
+      listStatus.value = _mapAniListStatusToDisplay(
+        media.mediaListEntry!.status!,
+      );
       listProgress.value = media.mediaListEntry!.progress ?? 0;
     } else if (serviceHandler.isLoggedIn.value) {
       final existing = serviceHandler.userAnimeList.firstWhereOrNull(
@@ -364,7 +390,9 @@ class AnimeDetailsController extends GetxController {
 
     final previous = isFavourite.value;
     isFavourite.value = !previous;
-    showToast(isFavourite.value ? 'Added to favourites' : 'Removed from favourites');
+    showToast(
+      isFavourite.value ? 'Added to favourites' : 'Removed from favourites',
+    );
 
     final success = await serviceHandler.toggleFavourite(animeId);
     if (!success) {
@@ -464,7 +492,9 @@ class AnimeDetailsController extends GetxController {
     }
 
     if (sourceController.activeSource.value == null) {
-      sourceController.setActiveSource(sourceController.installedExtensions.first);
+      sourceController.setActiveSource(
+        sourceController.installedExtensions.first,
+      );
     }
     activeSource.value = sourceController.activeSource.value;
 
@@ -545,7 +575,9 @@ class AnimeDetailsController extends GetxController {
         return (a.name ?? '').compareTo(b.name ?? '');
       });
 
-      final mapped = rawList.map((e) => mChapterToEpisode(e, episodeResult)).toList();
+      final mapped = rawList
+          .map((e) => mChapterToEpisode(e, episodeResult))
+          .toList();
       episodesList.assignAll(mapped);
 
       if (episodesList.isNotEmpty) {
@@ -729,7 +761,8 @@ class AnimeDetailsController extends GetxController {
     }
 
     final targetNumber = getNextEpisodeNumber().toString();
-    final episode = episodesList.firstWhereOrNull((e) => e.number == targetNumber) ??
+    final episode =
+        episodesList.firstWhereOrNull((e) => e.number == targetNumber) ??
         episodesList.first;
 
     onEpisodeTapped(context, episode);
@@ -755,7 +788,8 @@ class AnimeDetailsController extends GetxController {
       sourceEpisode,
       parameters: SourceParams(cancelToken: scrapeToken),
     );
-    final stream = nativeStream ??
+    final stream =
+        nativeStream ??
         () async* {
           try {
             final list = await methods.getVideoList(

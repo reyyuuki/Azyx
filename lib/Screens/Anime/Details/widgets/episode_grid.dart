@@ -112,11 +112,12 @@ class EpisodeGrid extends StatelessWidget {
               height: 44,
               margin: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(12),
+                color: theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.24),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-                  width: 0.5,
+                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.2),
+                  width: 0.8,
                 ),
               ),
               child: TextField(
@@ -319,14 +320,15 @@ class EpisodeGrid extends StatelessWidget {
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: isNextToWatch
-                ? tones.soft.withValues(alpha: 0.45)
-                : theme.colorScheme.surfaceContainer.withValues(alpha: 0.72),
+                ? tones.soft.withValues(alpha: 0.34)
+                : theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.20),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isNextToWatch
-                  ? tones.accent
-                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.16),
-              width: isNextToWatch ? 1.5 : 0.8,
+                  ? tones.accent.withValues(alpha: 0.75)
+                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.18),
+              width: isNextToWatch ? 1.4 : 0.8,
             ),
             boxShadow: isNextToWatch
                 ? [
@@ -588,10 +590,10 @@ class EpisodeGrid extends StatelessWidget {
       height: 34,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(10),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.24),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.20),
           width: 0.8,
         ),
       ),

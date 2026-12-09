@@ -1,7 +1,6 @@
 import 'package:azyx/Screens/Anime/Details/tokens/az_tokens.dart';
 import 'package:azyx/Screens/Anime/Details/tokens/az_tones.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/az_button.dart';
-import 'package:azyx/Screens/Anime/Details/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
 
 class MobileDock extends StatelessWidget {
@@ -29,39 +28,48 @@ class MobileDock extends StatelessWidget {
 
     return RepaintBoundary(
       child: Container(
-        margin: EdgeInsets.fromLTRB(12.0, 0.0, 12.0, bottomInset > 0 ? bottomInset : 12.0),
-        child: GlassSurface(
-          borderRadius: AzTokens.radiusDock,
-          padding: const EdgeInsets.all(10.0),
-          child: Row(
-            children: [
-              Expanded(
-                child: AzButton.primary(
-                  width: double.infinity,
-                  label: primaryLabel,
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  onTap: onWatchTap,
-                ),
+        margin: EdgeInsets.fromLTRB(
+          12.0,
+          0.0,
+          12.0,
+          bottomInset > 0 ? bottomInset : 12.0,
+        ),
+        padding: const EdgeInsets.all(10.0),
+        decoration: AzTokens.frostedDecoration(
+          context,
+          radius: AzTokens.radiusDock,
+          darker: true,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: AzButton.primary(
+                width: double.infinity,
+                label: primaryLabel,
+                icon: const Icon(Icons.play_arrow_rounded),
+                onTap: onWatchTap,
               ),
-              const SizedBox(width: 10.0),
-              AzButton.square(
-                icon: const Icon(Icons.playlist_add_rounded),
-                isOn: isListOn,
-                onTap: onListTap,
-                semanticsLabel: 'Add to list',
+            ),
+            const SizedBox(width: 10.0),
+            AzButton.square(
+              icon: const Icon(Icons.playlist_add_rounded),
+              isOn: isListOn,
+              onTap: onListTap,
+              semanticsLabel: 'Add to list',
+            ),
+            const SizedBox(width: 10.0),
+            AzButton.square(
+              icon: Icon(
+                isFavourite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                color: isFavourite ? tones.accent : null,
               ),
-              const SizedBox(width: 10.0),
-              AzButton.square(
-                icon: Icon(
-                  isFavourite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  color: isFavourite ? tones.accent : null,
-                ),
-                isOn: isFavourite,
-                onTap: onFavTap,
-                semanticsLabel: 'Favourite',
-              ),
-            ],
-          ),
+              isOn: isFavourite,
+              onTap: onFavTap,
+              semanticsLabel: 'Favourite',
+            ),
+          ],
         ),
       ),
     );

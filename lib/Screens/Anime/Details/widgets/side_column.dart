@@ -9,10 +9,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 class SideColumn extends StatelessWidget {
   final AnilistMediaData media;
 
-  const SideColumn({
-    super.key,
-    required this.media,
-  });
+  const SideColumn({super.key, required this.media});
 
   @override
   Widget build(BuildContext context) {
@@ -30,8 +27,9 @@ class SideColumn extends StatelessWidget {
 
     final seasonStr = (media.season != null && media.season!.isNotEmpty)
         ? (media.season!.contains(RegExp(r'\d{4}'))
-            ? AzFormatters.capitalize(media.season)
-            : '${AzFormatters.capitalize(media.season)} ${media.seasonYear ?? ''}'.trim())
+              ? AzFormatters.capitalize(media.season)
+              : '${AzFormatters.capitalize(media.season)} ${media.seasonYear ?? ''}'
+                    .trim())
         : '–';
 
     final detailsRows = <MapEntry<String, String>>[
@@ -98,8 +96,9 @@ class SideColumn extends StatelessWidget {
                   border: index > 0
                       ? Border(
                           top: BorderSide(
-                            color: theme.colorScheme.outlineVariant
-                                .withValues(alpha: 0.15),
+                            color: theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.15,
+                            ),
                             width: 0.5,
                           ),
                         )
@@ -224,10 +223,7 @@ class SideColumn extends StatelessWidget {
 class FactsCard extends StatelessWidget {
   final AnilistMediaData media;
 
-  const FactsCard({
-    super.key,
-    required this.media,
-  });
+  const FactsCard({super.key, required this.media});
 
   @override
   Widget build(BuildContext context) {
@@ -256,106 +252,164 @@ class FactsCard extends StatelessWidget {
       }
     }
 
-    final tiles = <MapEntry<String, String>>[
-      MapEntry(
-        'Format',
-        AzFormatters.formatLabel(media.format ?? media.type),
-      ),
-      MapEntry('Status', AzFormatters.capitalize(media.status)),
-      MapEntry('Duration', durationText),
-      MapEntry(
-        'Studio',
-        media.studios != null && media.studios!.isNotEmpty
-            ? media.studios!.first
-            : '–',
-      ),
-      MapEntry('Aired', airedStr.isNotEmpty ? airedStr : '–'),
-      MapEntry(
-        'Source',
-        media.source != null && media.source!.isNotEmpty
-            ? AzFormatters.capitalize(media.source)
-            : '–',
-      ),
-    ]
-        .where((e) =>
-            e.value.trim().isNotEmpty &&
-            e.value.trim() != '–' &&
-            e.value.trim() != '-')
-        .toList();
+    final tiles =
+        <MapEntry<String, String>>[
+              MapEntry(
+                'Format',
+                AzFormatters.formatLabel(media.format ?? media.type),
+              ),
+              MapEntry('Status', AzFormatters.capitalize(media.status)),
+              MapEntry('Duration', durationText),
+              MapEntry(
+                'Studio',
+                media.studios != null && media.studios!.isNotEmpty
+                    ? media.studios!.first
+                    : '–',
+              ),
+              MapEntry('Aired', airedStr.isNotEmpty ? airedStr : '–'),
+              MapEntry(
+                'Source',
+                media.source != null && media.source!.isNotEmpty
+                    ? AzFormatters.capitalize(media.source)
+                    : '–',
+              ),
+            ]
+            .where(
+              (e) =>
+                  e.value.trim().isNotEmpty &&
+                  e.value.trim() != '–' &&
+                  e.value.trim() != '-',
+            )
+            .toList();
 
     if (tiles.isEmpty) return const SizedBox.shrink();
 
-    return Column(
+    final cols = AzTokens.isExpanded(context) ? 3 : 2;
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: AzTokens.frostedDecoration(context, radius: 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('The facts', style: AzTokens.h2(context)),
+          const SizedBox(height: 14),
+          for (int i = 0; i < tiles.length; i += cols) ...[
+            if (i > 0) const SizedBox(height: 10),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int c = 0; c < cols; c++) ...[
+                    if (c > 0) const SizedBox(width: 10),
+                    Expanded(
+                      child: i + c < tiles.length
+                          ? _buildFactTile(
+                              context,
+                              theme,
+                              tiles[i + c],
+                              vertical: cols == 3,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  IconData _iconForFact(String key) {
+    switch (key) {
+      case 'Format':
+        return Icons.tv_rounded;
+      case 'Status':
+        return Icons.check_circle_outline_rounded;
+      case 'Duration':
+        return Icons.schedule_rounded;
+      case 'Studio':
+        return Icons.apartment_rounded;
+      case 'Aired':
+        return Icons.calendar_today_rounded;
+      case 'Source':
+        return Icons.menu_book_rounded;
+      default:
+        return Icons.info_outline_rounded;
+    }
+  }
+
+  Widget _buildFactTile(
+    BuildContext context,
+    ThemeData theme,
+    MapEntry<String, String> item, {
+    bool vertical = false,
+  }) {
+    final tones = AzTonesProvider.of(context);
+    final iconBox = Container(
+      width: vertical ? 32 : 38,
+      height: vertical ? 32 : 38,
+      decoration: BoxDecoration(
+        color: tones.soft,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        _iconForFact(item.key),
+        size: vertical ? 16 : 18,
+        color: tones.accent,
+      ),
+    );
+    final textCol = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('The facts', style: AzTokens.h2(context)),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest
-                .withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(AzTokens.radiusCards),
-            border: Border.all(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
-              width: 0.8,
-            ),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final tileWidth = (constraints.maxWidth - 10) / 2;
-              return Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: tiles.map((item) {
-                  return Container(
-                    width: tileWidth,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color:
-                          theme.colorScheme.onSurface.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color:
-                            theme.colorScheme.onSurface.withValues(alpha: 0.07),
-                        width: 0.6,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.key,
-                          style: AzTokens.caption(
-                            theme.colorScheme.onSurfaceVariant,
-                            12,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.value,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AzTokens.body(
-                            color: theme.colorScheme.onSurface,
-                            weight: FontWeight.w600,
-                            size: 13.5,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              );
-            },
+        Text(
+          item.key,
+          style: AzTokens.caption(theme.colorScheme.onSurfaceVariant, 12),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          item.value,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AzTokens.body(
+            color: theme.colorScheme.onSurface,
+            weight: FontWeight.w600,
+            size: 13.5,
+            height: 1.3,
           ),
         ),
       ],
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.08),
+          width: 0.8,
+        ),
+      ),
+      child: vertical
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [iconBox, const SizedBox(height: 10), textCol],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                iconBox,
+                const SizedBox(width: 11),
+                Expanded(child: textCol),
+              ],
+            ),
     );
   }
 }

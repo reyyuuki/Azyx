@@ -56,10 +56,12 @@ class CommunityCharts extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
+                        flex: 1,
                         child: _buildScoreCard(context, theme, tones),
                       ),
-                      const SizedBox(width: 20),
+                      const SizedBox(width: 18),
                       Expanded(
+                        flex: 1,
                         child: _buildStatusCard(context, theme, tones),
                       ),
                     ],
@@ -117,17 +119,10 @@ class CommunityCharts extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color:
-            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(AzTokens.radiusCards),
-        border: Border.all(
-          color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
-          width: 0.8,
-        ),
-      ),
+      decoration: AzTokens.frostedDecoration(context, radius: 26),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             'How people scored it',
@@ -214,17 +209,10 @@ class CommunityCharts extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color:
-            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(AzTokens.radiusCards),
-        border: Border.all(
-          color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
-          width: 0.8,
-        ),
-      ),
+      decoration: AzTokens.frostedDecoration(context, radius: 26),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             'Where it sits in lists',

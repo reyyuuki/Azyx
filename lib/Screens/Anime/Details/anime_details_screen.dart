@@ -206,14 +206,10 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
           backgroundColor: theme.colorScheme.surface,
           body: Stack(
             children: [
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
+              Positioned.fill(
                 child: HeroBackdrop(
                   bannerUrl: media.bannerImage,
                   coverUrl: media.coverImage ?? media.image,
-                  height: 540,
                 ),
               ),
               if (isLoading && !hasInitialData)
@@ -250,9 +246,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             maxWidth: AzTokens.contentMaxWidth,
                           ),
                           padding: EdgeInsets.symmetric(
-                            horizontal: isDesktop
-                                ? AzTokens.horizontalPadding
-                                : 18.0,
+                            horizontal: AzTokens.pageHorizontalPadding(context),
                           ),
                           child: UpNextStrip(
                             controller: _controller,
@@ -278,9 +272,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                             maxWidth: AzTokens.contentMaxWidth,
                           ),
                           padding: EdgeInsets.fromLTRB(
-                            isDesktop ? AzTokens.horizontalPadding : 18.0,
+                            AzTokens.pageHorizontalPadding(context),
                             isDesktop ? 32.0 : 24.0,
-                            isDesktop ? AzTokens.horizontalPadding : 18.0,
+                            AzTokens.pageHorizontalPadding(context),
                             24.0,
                           ),
                           child: AnimatedSwitcher(
@@ -336,92 +330,128 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                 ),
                               ),
                               _ => KeyedSubtree(
-                                key: const ValueKey('ov'),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (isDesktop)
-                                      Row(
+                                key: ValueKey(isLoading ? 'ov_loading' : 'ov'),
+                                child: isLoading
+                                    ? DetailsOverviewSkeleton(
+                                        isDesktop: isDesktop,
+                                      )
+                                    : Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Expanded(
-                                            flex: 6,
-                                            child: SynopsisBlock(
+                                          if (isDesktop)
+                                            IntrinsicHeight(
+                                              child: Row(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  Expanded(
+                                                    flex: 1,
+                                                    child: SynopsisBlock(
+                                                      media: media,
+                                                      isLoading: isLoading,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 18),
+                                                  Expanded(
+                                                    flex: 1,
+                                                    child: FactsCard(
+                                                      media: media,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            )
+                                          else ...[
+                                            SynopsisBlock(
                                               media: media,
                                               isLoading: isLoading,
                                             ),
+                                            const SizedBox(height: 28.0),
+                                            FactsCard(media: media),
+                                          ],
+                                          SizedBox(
+                                            height: isDesktop
+                                                ? 18.0
+                                                : AzTokens.pageSectionGap(
+                                                    context,
+                                                  ),
                                           ),
-                                          const SizedBox(width: 28),
-                                          Expanded(
-                                            flex: 4,
-                                            child: FactsCard(media: media),
+                                          CommunityCharts(
+                                            media: media,
+                                            showHeading: false,
+                                            showComments: false,
                                           ),
+                                          if (media.tagsList != null &&
+                                              media.tagsList!.isNotEmpty) ...[
+                                            SizedBox(
+                                              height: isDesktop
+                                                  ? 18.0
+                                                  : AzTokens.pageSectionGap(
+                                                      context,
+                                                    ),
+                                            ),
+                                            TagsSection(
+                                              tags: media.tagsList!,
+                                              onMuteTag: (tagName) =>
+                                                  _controller.showToast(
+                                                    'Muted "$tagName"',
+                                                  ),
+                                            ),
+                                          ],
+                                          if (media.characters != null &&
+                                              media.characters!.isNotEmpty) ...[
+                                            SizedBox(
+                                              height: AzTokens.pageSectionGap(
+                                                context,
+                                              ),
+                                            ),
+                                            CharacterGrid(
+                                              characters: media.characters,
+                                            ),
+                                          ],
+                                          if (hasRelationsOrRecs) ...[
+                                            SizedBox(
+                                              height: AzTokens.pageSectionGap(
+                                                context,
+                                              ),
+                                            ),
+                                            if (relations.isNotEmpty)
+                                              PosterRow(
+                                                title: 'Related',
+                                                items: relations,
+                                                onItemTapped: _navigateToMedia,
+                                              ),
+                                            if (relations.isNotEmpty &&
+                                                recommendations.isNotEmpty)
+                                              const SizedBox(height: 16),
+                                            if (recommendations.isNotEmpty)
+                                              PosterRow(
+                                                title: 'Fans also liked',
+                                                isSubheading: true,
+                                                items: recommendations,
+                                                onItemTapped: _navigateToMedia,
+                                              ),
+                                          ],
+                                          if (media.siteUrl != null &&
+                                              media.siteUrl!.isNotEmpty) ...[
+                                            const SizedBox(height: 24),
+                                            AzChip(
+                                              label: 'View on AniList',
+                                              icon: Icons.open_in_new_rounded,
+                                              onTap: () {
+                                                launchUrlString(
+                                                  media.siteUrl!,
+                                                  mode: LaunchMode
+                                                      .externalApplication,
+                                                );
+                                              },
+                                            ),
+                                          ],
+                                          if (!isDesktop)
+                                            const SizedBox(height: 96),
                                         ],
-                                      )
-                                    else ...[
-                                      SynopsisBlock(
-                                        media: media,
-                                        isLoading: isLoading,
                                       ),
-                                      const SizedBox(height: 28.0),
-                                      FactsCard(media: media),
-                                    ],
-                                    const SizedBox(height: AzTokens.sectionGap),
-                                    CommunityCharts(
-                                      media: media,
-                                      showHeading: false,
-                                      showComments: false,
-                                    ),
-                                    if (media.tagsList != null &&
-                                        media.tagsList!.isNotEmpty) ...[
-                                      const SizedBox(
-                                        height: AzTokens.sectionGap,
-                                      ),
-                                      TagsSection(
-                                        tags: media.tagsList!,
-                                        onMuteTag: (tagName) => _controller
-                                            .showToast('Muted "$tagName"'),
-                                      ),
-                                    ],
-                                    const SizedBox(height: AzTokens.sectionGap),
-                                    CharacterGrid(characters: media.characters),
-                                    if (hasRelationsOrRecs) ...[
-                                      const SizedBox(
-                                        height: AzTokens.sectionGap,
-                                      ),
-                                      if (relations.isNotEmpty)
-                                        PosterRow(
-                                          title: 'Related',
-                                          items: relations,
-                                          onItemTapped: _navigateToMedia,
-                                        ),
-                                      if (recommendations.isNotEmpty)
-                                        PosterRow(
-                                          title: 'Fans also liked',
-                                          isSubheading: true,
-                                          items: recommendations,
-                                          onItemTapped: _navigateToMedia,
-                                        ),
-                                    ],
-                                    if (media.siteUrl != null &&
-                                        media.siteUrl!.isNotEmpty) ...[
-                                      const SizedBox(height: 24),
-                                      AzChip(
-                                        label: 'View on AniList',
-                                        icon: Icons.open_in_new_rounded,
-                                        onTap: () {
-                                          launchUrlString(
-                                            media.siteUrl!,
-                                            mode:
-                                                LaunchMode.externalApplication,
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                    if (!isDesktop) const SizedBox(height: 96),
-                                  ],
-                                ),
                               ),
                             },
                           ),
@@ -443,11 +473,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                         offset: visible ? Offset.zero : const Offset(0, -1.2),
                         duration: const Duration(milliseconds: 240),
                         curve: Curves.easeOutCubic,
-                        child: AnimatedOpacity(
-                          opacity: visible ? 1.0 : 0.0,
-                          duration: const Duration(milliseconds: 200),
-                          child: child,
-                        ),
+                        child: child,
                       ),
                     );
                   },
@@ -457,7 +483,10 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                 ),
               ),
-              if (!isDesktop && !isLoading && !hasError)
+              if (!isDesktop &&
+                  !isLoading &&
+                  !hasError &&
+                  _controller.activeTab.value != 'cm')
                 Positioned(
                   left: 0,
                   right: 0,

@@ -43,85 +43,156 @@ class _TagsSectionState extends State<TagsSection> {
         )
         .toList();
 
-    final visibleTags = _showAll ? eligible : eligible.take(7).toList();
-    final hasMore = eligible.length > 7;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 760;
+        final initialLimit = isWide ? 5 : 4;
+        final visibleTags =
+            _showAll ? eligible : eligible.take(initialLimit).toList();
+        final hasMore = eligible.length > initialLimit;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('What it is tagged as', style: AzTokens.h2(context)),
-        const SizedBox(height: 4),
-        Text(
-          'The bar shows how many voters agree a tag fits.',
-          style: AzTokens.caption(theme.colorScheme.onSurfaceVariant, 13.5),
-        ),
-        const SizedBox(height: 18),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= 760;
-
-            final tagListColumn = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (visibleTags.isEmpty)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(AzTokens.radiusCards),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant.withValues(
-                          alpha: 0.2,
-                        ),
-                        width: 0.6,
-                      ),
+        final tagListCard = Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: AzTokens.frostedDecoration(context, radius: 26),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('What it is tagged as', style: AzTokens.h2(context)),
+              const SizedBox(height: 4),
+              Text(
+                'The bar shows how many voters agree a tag fits.',
+                style: AzTokens.caption(
+                  theme.colorScheme.onSurfaceVariant,
+                  13.5,
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (visibleTags.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'No tags visible with current filters.',
+                    style: AzTokens.caption(
+                      theme.colorScheme.onSurfaceVariant,
                     ),
-                    child: Text(
-                      'No tags visible with current filters.',
-                      style: AzTokens.caption(
-                        theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )
-                else
-                  ...visibleTags.map(
-                    (tag) => _buildTagRow(context, theme, tones, tag),
                   ),
-              ],
-            );
+                )
+              else
+                ...visibleTags.map(
+                  (tag) => _buildTagRow(context, theme, tones, tag),
+                ),
+            ],
+          ),
+        );
 
-            final legendColumn = _buildLegendPanel(
-              context,
-              theme,
-              tones,
-              hasMore: hasMore,
-              totalCount: eligible.length,
-              spoilerCount: spoilerCount,
-            );
+        if (isWide) {
+          final legendColumn = _buildLegendPanel(
+            context,
+            theme,
+            tones,
+            hasMore: hasMore,
+            totalCount: eligible.length,
+            spoilerCount: spoilerCount,
+          );
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 1, child: tagListCard),
+              const SizedBox(width: 18),
+              Expanded(flex: 1, child: legendColumn),
+            ],
+          );
+        }
 
-            if (isWide) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: tagListColumn),
-                  const SizedBox(width: 28),
-                  SizedBox(width: 300, child: legendColumn),
-                ],
-              );
-            }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            tagListCard,
+            if (hasMore || spoilerCount > 0) ...[
+              const SizedBox(height: 10),
+              _buildMobileTagControls(
+                theme,
+                tones,
+                hasMore: hasMore,
+                totalCount: eligible.length,
+                spoilerCount: spoilerCount,
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                tagListColumn,
-                const SizedBox(height: 18),
-                legendColumn,
-              ],
-            );
-          },
-        ),
+  Widget _buildMobileTagControls(
+    ThemeData theme,
+    AzTones tones, {
+    required bool hasMore,
+    required int totalCount,
+    required int spoilerCount,
+  }) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (hasMore)
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => setState(() => _showAll = !_showAll),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.22),
+                  width: 0.8,
+                ),
+              ),
+              child: Text(
+                _showAll ? 'Show fewer' : 'Show all $totalCount tags',
+                style: AzTokens.body(
+                  color: theme.colorScheme.onSurface,
+                  weight: FontWeight.w600,
+                  size: 12.5,
+                ),
+              ),
+            ),
+          ),
+        if (spoilerCount > 0)
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => setState(() => _showSpoilers = !_showSpoilers),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: _showSpoilers
+                    ? tones.soft
+                    : theme.colorScheme.surfaceContainer.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: _showSpoilers
+                      ? tones.accent.withValues(alpha: 0.5)
+                      : theme.colorScheme.outlineVariant.withValues(alpha: 0.22),
+                  width: 0.8,
+                ),
+              ),
+              child: Text(
+                _showSpoilers
+                    ? 'Hide spoilers ($spoilerCount)'
+                    : 'Show spoilers ($spoilerCount)',
+                style: AzTokens.body(
+                  color: _showSpoilers
+                      ? tones.accent
+                      : theme.colorScheme.onSurfaceVariant,
+                  weight: FontWeight.w600,
+                  size: 12.5,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -372,15 +443,7 @@ class _TagsSectionState extends State<TagsSection> {
       children: [
         Container(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest
-                .withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(AzTokens.radiusCards),
-            border: Border.all(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
-              width: 0.8,
-            ),
-          ),
+          decoration: AzTokens.frostedDecoration(context, radius: 26),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

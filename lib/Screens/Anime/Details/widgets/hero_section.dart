@@ -3,7 +3,7 @@ import 'package:azyx/Screens/Anime/Details/tokens/az_tokens.dart';
 import 'package:azyx/Screens/Anime/Details/tokens/az_tones.dart';
 import 'package:azyx/Screens/Anime/Details/utils/formatters.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/az_button.dart';
-import 'package:azyx/Screens/Anime/Details/widgets/az_chip.dart';
+import 'package:azyx/Screens/Anime/Details/widgets/score_ring.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -66,17 +66,24 @@ class HeroSection extends StatelessWidget {
     if (resolvedScore == null &&
         media.meanScore != null &&
         media.meanScore! > 0) {
-      resolvedScore =
-          media.meanScore! <= 10 ? media.meanScore! * 10 : media.meanScore;
+      resolvedScore = media.meanScore! <= 10
+          ? media.meanScore! * 10
+          : media.meanScore;
     }
 
-    final favCount =
-        AzFormatters.compactNumber(media.favourites ?? media.popularity);
+    final favCount = AzFormatters.compactNumber(
+      media.favourites ?? media.popularity,
+    );
 
     final allTimeRankings = (media.rankingsList ?? [])
         .where((r) => r.allTime && r.rank != null)
         .take(2)
         .toList();
+
+    final hasStatsData =
+        allTimeRankings.isNotEmpty ||
+        (media.favourites != null && media.favourites! > 0) ||
+        (media.popularity != null && media.popularity! > 0);
 
     final hasStatus = media.status != null;
     final hasType = media.type != null;
@@ -84,151 +91,125 @@ class HeroSection extends StatelessWidget {
     final hasEpisodes = media.episodes != null && media.episodes! > 0;
     final hasAnyMeta = hasStatus || hasType || hasSeason || hasEpisodes;
 
-    final hPad = isNarrow ? 18.0 : AzTokens.horizontalPadding;
+    final hPad = AzTokens.pageHorizontalPadding(context);
     final topPad = isNarrow
-        ? (MediaQuery.of(context).padding.top + 84.0)
-        : (MediaQuery.of(context).padding.top + 112.0);
+        ? (MediaQuery.of(context).padding.top + 78.0)
+        : (MediaQuery.of(context).padding.top + 104.0);
+    final tones = AzTonesProvider.of(context);
+
+    final metaParts = <String>[
+      if (hasType) AzFormatters.formatFormat(media.type),
+      if (hasSeason) media.season!,
+      if (hasEpisodes) '${media.episodes} episodes',
+    ];
+    final metaLine = metaParts.join(' · ');
+    final genresLine = (media.genres ?? const <String>[])
+        .where((g) => g.trim().isNotEmpty)
+        .take(4)
+        .join(' · ');
+
+    final statsRow = hasStatsData
+        ? Row(
+            mainAxisAlignment: isNarrow
+                ? MainAxisAlignment.spaceAround
+                : MainAxisAlignment.start,
+            children: [
+              ...allTimeRankings.map(
+                (r) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _RankingStat(ranking: r, isCompact: isNarrow),
+                    SizedBox(width: isNarrow ? 8.0 : 20.0),
+                    _buildDivider(
+                      colorScheme,
+                      height: isNarrow ? 32.0 : 38.0,
+                    ),
+                    SizedBox(width: isNarrow ? 8.0 : 20.0),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    favCount.isNotEmpty ? favCount : '0',
+                    style: isNarrow
+                        ? const TextStyle(
+                            fontFamily: 'Poppins-Bold',
+                            fontSize: 21.0,
+                            fontWeight: FontWeight.w700,
+                            height: 1.1,
+                          )
+                        : AzTokens.statNumber(context).copyWith(fontSize: 26.0),
+                  ),
+                  Text(
+                    'Favourites',
+                    style: AzTokens.statCaption(context).copyWith(fontSize: 12.5),
+                  ),
+                ],
+              ),
+            ],
+          )
+        : (isLoading ? const _PlaceholderStatsRow() : const SizedBox.shrink());
 
     final infoColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (hasAnyMeta)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: [
-                if (hasStatus)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6.0),
-                    child: AzChip(
-                      label: AzFormatters.formatStatus(media.status),
-                      isOn: true,
-                    ),
+        if (hasStatus || metaLine.isNotEmpty)
+          Wrap(
+            spacing: 14.0,
+            runSpacing: 8.0,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (hasStatus)
+                _StatusPill(
+                  label: AzFormatters.formatStatus(media.status),
+                  accent: tones.accent,
+                  bg: tones.soft,
+                ),
+              if (metaLine.isNotEmpty)
+                Text(
+                  metaLine,
+                  style: AzTokens.body(
+                    color: colorScheme.onSurfaceVariant,
+                    size: 14.0,
                   ),
-                if (hasType)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6.0),
-                    child: AzChip(
-                      label: AzFormatters.formatFormat(media.type),
-                    ),
-                  ),
-                if (hasSeason)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6.0),
-                    child: AzChip(label: media.season!),
-                  ),
-                if (hasEpisodes)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6.0),
-                    child: AzChip(label: '${media.episodes} episodes'),
-                  ),
-              ],
-            ),
+                ),
+            ],
           )
         else if (isLoading)
           const Row(
             children: [
-              _PlaceholderChip(width: 72.0, height: 26.0),
-              SizedBox(width: 6.0),
-              _PlaceholderChip(width: 52.0, height: 26.0),
+              _PlaceholderChip(width: 72.0, height: 28.0),
+              SizedBox(width: 10.0),
+              _PlaceholderLine(width: 140.0, height: 14.0),
             ],
           ),
-        const SizedBox(height: 12.0),
-        Text(
-          title,
-          style: AzTokens.titleStyle(context),
-        ),
-        if (nativeTitle.isNotEmpty) ...[
-          const SizedBox(height: 4.0),
+        const SizedBox(height: 14.0),
+        Text(title, style: AzTokens.titleStyle(context)),
+        if (genresLine.isNotEmpty) ...[
+          const SizedBox(height: 8.0),
           Text(
-            nativeTitle,
-            maxLines: 1,
+            genresLine,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AzTokens.body(
-              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
-              size: 13.0,
+              color: colorScheme.onSurfaceVariant,
+              size: 15.5,
             ),
           ),
         ] else if (isLoading) ...[
-          const SizedBox(height: 4.0),
-          const _PlaceholderLine(width: 100.0, height: 13.0),
+          const SizedBox(height: 8.0),
+          const _PlaceholderLine(width: 200.0, height: 14.0),
         ],
-        if (media.genres != null && media.genres!.isNotEmpty) ...[
-          const SizedBox(height: 12.0),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: media.genres!
-                  .take(6)
-                  .map((g) => Padding(
-                        padding: const EdgeInsets.only(right: 6.0),
-                        child: AzChip(label: g),
-                      ))
-                  .toList(),
-            ),
-          ),
-        ] else if (isLoading) ...[
-          const SizedBox(height: 12.0),
-          const Row(
-            children: [
-              _PlaceholderChip(width: 64.0, height: 26.0),
-              SizedBox(width: 6.0),
-              _PlaceholderChip(width: 78.0, height: 26.0),
-              SizedBox(width: 6.0),
-              _PlaceholderChip(width: 70.0, height: 26.0),
-            ],
-          ),
-        ],
-        const SizedBox(height: 16.0),
-        if (allTimeRankings.isNotEmpty || favCount.isNotEmpty)
-          Container(
-            width: double.infinity,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainer.withValues(alpha: 0.72),
-              borderRadius: BorderRadius.circular(18.0),
-              border: Border.all(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.16),
-                width: 0.8,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                ...allTimeRankings.map((r) => Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _RankingStat(ranking: r, isCompact: false),
-                        _buildDivider(colorScheme),
-                      ],
-                    )),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      favCount.isNotEmpty ? favCount : '0',
-                      style: AzTokens.statNumber(context),
-                    ),
-                    Text(
-                      'Favourites',
-                      style: AzTokens.statCaption(context),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          )
-        else if (isLoading)
-          const _PlaceholderStatsRow(),
+        const SizedBox(height: 26.0),
+        statsRow,
         if (isDesktop) ...[
-          const SizedBox(height: 24.0),
+          const SizedBox(height: 26.0),
           Wrap(
-            spacing: 10.0,
+            spacing: 12.0,
             runSpacing: 10.0,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
@@ -237,35 +218,31 @@ class HeroSection extends StatelessWidget {
                 icon: const Icon(Icons.play_arrow_rounded),
                 onTap: onWatchTap,
               ),
-              AzButton.tonal(
-                label: listButtonLabel,
-                trailing: const Icon(Icons.keyboard_arrow_down_rounded),
-                isOn: isListOn,
+              _CircleActionButton(
+                icon: isListOn ? Icons.check_rounded : Icons.playlist_add_rounded,
+                color: tones.accent,
                 onTap: onListTap,
+                tooltip: listButtonLabel,
               ),
-              AzButton.square(
-                icon: Icon(
-                  isFavourite
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  color: isFavourite
-                      ? AzTonesProvider.of(context).accent
-                      : null,
-                ),
-                isOn: isFavourite,
+              _CircleActionButton(
+                icon: isFavourite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                color: tones.accent,
                 onTap: onFavTap,
-                semanticsLabel: 'Favourite',
+                tooltip: 'Favourite',
               ),
               if (media.trailerUrl != null && media.trailerUrl!.isNotEmpty)
-                AzButton.tonal(
-                  label: 'Watch trailer',
-                  icon: const Icon(Icons.open_in_new_rounded),
+                _CircleActionButton(
+                  icon: Icons.smart_display_outlined,
+                  color: tones.accent,
                   onTap: () {
                     launchUrlString(
                       media.trailerUrl!,
                       mode: LaunchMode.externalApplication,
                     );
                   },
+                  tooltip: 'Watch trailer',
                 ),
             ],
           ),
@@ -273,225 +250,307 @@ class HeroSection extends StatelessWidget {
       ],
     );
 
-    return Container(
-      constraints: const BoxConstraints(maxWidth: AzTokens.contentMaxWidth),
-      padding: EdgeInsets.fromLTRB(
-        hPad,
-        topPad,
-        hPad,
-        isNarrow ? 22.0 : 28.0,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AzTokens.contentMaxWidth),
-          child: SizedBox(
-            width: double.infinity,
-            child: isNarrow
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          _CoverArt(
-                            imageUrl: media.image ?? media.coverImage ?? '',
-                            width: 115.0,
-                            altTitle: title,
-                            heroTag: heroTag,
-                          ),
-                          const SizedBox(width: 14.0),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontFamily: 'Poppins-Bold',
-                                    fontSize: 19.5,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.2,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                                if (nativeTitle.isNotEmpty) ...[
-                                  const SizedBox(height: 3.0),
-                                  Text(
-                                    nativeTitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AzTokens.body(
-                                      color: colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.75),
-                                      size: 12.0,
-                                    ),
-                                  ),
-                                ],
-                                if (hasAnyMeta) ...[
-                                  const SizedBox(height: 10.0),
-                                  SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    physics: const BouncingScrollPhysics(),
-                                    child: Row(
-                                      children: [
-                                        if (hasStatus)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                                right: 6.0),
-                                            child: AzChip(
-                                              label: AzFormatters.formatStatus(
-                                                  media.status),
-                                              isOn: true,
-                                            ),
-                                          ),
-                                        if (hasType)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                                right: 6.0),
-                                            child: AzChip(
-                                              label: AzFormatters.formatFormat(
-                                                  media.type),
-                                            ),
-                                          ),
-                                        if (hasSeason)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                                right: 6.0),
-                                            child: AzChip(label: media.season!),
-                                          ),
-                                        if (hasEpisodes)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                                right: 6.0),
-                                            child: AzChip(
-                                                label:
-                                                    '${media.episodes} episodes'),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ] else if (isLoading) ...[
-                                  const SizedBox(height: 10.0),
-                                  const Row(
-                                    children: [
-                                      _PlaceholderChip(
-                                          width: 68.0, height: 24.0),
-                                      SizedBox(width: 6.0),
-                                      _PlaceholderChip(
-                                          width: 48.0, height: 24.0),
-                                    ],
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AzTokens.contentMaxWidth),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            topPad,
+            hPad,
+            isNarrow ? 22.0 : 34.0,
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (!isNarrow && nativeTitle.isNotEmpty)
+                Positioned(
+                  right: 0,
+                  top: -24,
+                  child: IgnorePointer(
+                    child: RotatedBox(
+                      quarterTurns: 1,
+                      child: Text(
+                        nativeTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: TextStyle(
+                          fontFamily: 'Poppins-Bold',
+                          fontSize: 96,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 4,
+                          height: 1.0,
+                          color: Colors.white.withValues(alpha: 0.06),
+                        ),
                       ),
-                      if (media.genres != null &&
-                          media.genres!.isNotEmpty) ...[
-                        const SizedBox(height: 14.0),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          child: Row(
-                            children: media.genres!
-                                .take(6)
-                                .map((g) => Padding(
-                                      padding:
-                                          const EdgeInsets.only(right: 6.0),
-                                      child: AzChip(label: g),
-                                    ))
-                                .toList(),
-                          ),
-                        ),
-                      ] else if (isLoading) ...[
-                        const SizedBox(height: 14.0),
-                        const Row(
-                          children: [
-                            _PlaceholderChip(width: 60.0, height: 24.0),
-                            SizedBox(width: 6.0),
-                            _PlaceholderChip(width: 72.0, height: 24.0),
-                            SizedBox(width: 6.0),
-                            _PlaceholderChip(width: 64.0, height: 24.0),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 14.0),
-                      if (allTimeRankings.isNotEmpty || favCount.isNotEmpty)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14.0, vertical: 12.0),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainer
-                                .withValues(alpha: 0.72),
-                            borderRadius: BorderRadius.circular(18.0),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.16),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    ),
+                  ),
+                ),
+              SizedBox(
+                width: double.infinity,
+                child: isNarrow
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              ...allTimeRankings.map((r) => Row(
+                              _CoverWithScore(
+                                imageUrl: media.image ?? media.coverImage ?? '',
+                                width: 124.0,
+                                altTitle: title,
+                                heroTag: heroTag,
+                                score: resolvedScore,
+                                ringContainerSize: 54.0,
+                                ringSize: 38.0,
+                                ringStrokeWidth: 3.0,
+                                ringOffset: -12.0,
+                              ),
+                              const SizedBox(width: 18.0),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 4.0),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      _RankingStat(ranking: r, isCompact: true),
-                                      _buildDivider(colorScheme, height: 22.0),
+                                      if (hasStatus)
+                                        _StatusPill(
+                                          label: AzFormatters.formatStatus(
+                                            media.status,
+                                          ),
+                                          accent: tones.accent,
+                                          bg: tones.soft,
+                                        )
+                                      else if (isLoading)
+                                        const _PlaceholderChip(
+                                          width: 72.0,
+                                          height: 26.0,
+                                        ),
+                                      const SizedBox(height: 10.0),
+                                      Text(
+                                        title,
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontFamily: 'Poppins-Bold',
+                                          fontSize: 26.0,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.08,
+                                          letterSpacing: -0.7,
+                                        ),
+                                      ),
+                                      if (metaLine.isNotEmpty) ...[
+                                        const SizedBox(height: 6.0),
+                                        Text(
+                                          metaLine,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AzTokens.body(
+                                            color: colorScheme.onSurfaceVariant,
+                                            size: 12.5,
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                      ],
+                                      if (genresLine.isNotEmpty) ...[
+                                        const SizedBox(height: 2.0),
+                                        Text(
+                                          genresLine,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AzTokens.body(
+                                            color: colorScheme.onSurfaceVariant,
+                                            size: 12.5,
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                      ] else if (isLoading) ...[
+                                        const SizedBox(height: 8.0),
+                                        const _PlaceholderLine(
+                                          width: 120.0,
+                                          height: 12.0,
+                                        ),
+                                      ],
                                     ],
-                                  )),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    favCount.isNotEmpty ? favCount : '0',
-                                    style: const TextStyle(
-                                      fontFamily: 'Poppins-Bold',
-                                      fontSize: 16.0,
-                                      fontWeight: FontWeight.w700,
-                                      height: 1.1,
-                                    ),
                                   ),
-                                  Text(
-                                    'Favourites',
-                                    style: TextStyle(
-                                      fontFamily: 'Poppins',
-                                      fontSize: 11.0,
-                                      fontWeight: FontWeight.w400,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ],
                           ),
-                        )
-                      else if (isLoading)
-                        const _PlaceholderStatsRow(),
-                    ],
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _CoverArt(
-                        imageUrl: media.image ?? media.coverImage ?? '',
-                        width: coverW,
-                        altTitle: title,
-                        heroTag: heroTag,
+                          const SizedBox(height: 28.0),
+                          statsRow,
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          _CoverWithScore(
+                            imageUrl: media.image ?? media.coverImage ?? '',
+                            width: coverW.clamp(200.0, 236.0),
+                            altTitle: title,
+                            heroTag: heroTag,
+                            score: resolvedScore,
+                            ringContainerSize: 68.0,
+                            ringSize: 48.0,
+                            ringStrokeWidth: 3.5,
+                            ringOffset: -16.0,
+                          ),
+                          const SizedBox(width: 44.0),
+                          Expanded(child: infoColumn),
+                        ],
                       ),
-                      const SizedBox(width: 32.0),
-                      Expanded(child: infoColumn),
-                    ],
-                  ),
+              ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  final String label;
+  final Color accent;
+  final Color bg;
+
+  const _StatusPill({
+    required this.label,
+    required this.accent,
+    required this.bg,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 13),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: accent.withValues(alpha: 0.25),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: accent,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: accent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CircleActionButton extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  final String tooltip;
+
+  const _CircleActionButton({
+    required this.icon,
+    required this.color,
+    required this.onTap,
+    required this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(25),
+          child: Container(
+            width: 50,
+            height: 50,
+            decoration: AzTokens.frostedDecoration(context, radius: 25),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 22, color: color),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CoverWithScore extends StatelessWidget {
+  final String imageUrl;
+  final double width;
+  final String altTitle;
+  final String? heroTag;
+  final int? score;
+  final double ringContainerSize;
+  final double ringSize;
+  final double ringStrokeWidth;
+  final double ringOffset;
+
+  const _CoverWithScore({
+    required this.imageUrl,
+    required this.width,
+    required this.altTitle,
+    this.heroTag,
+    this.score,
+    required this.ringContainerSize,
+    required this.ringSize,
+    required this.ringStrokeWidth,
+    required this.ringOffset,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        _CoverArt(
+          imageUrl: imageUrl,
+          width: width,
+          altTitle: altTitle,
+          heroTag: heroTag,
+        ),
+        if (score != null && score! > 0)
+          Positioned(
+            right: ringOffset,
+            bottom: ringOffset,
+            child: Container(
+              width: ringContainerSize,
+              height: ringContainerSize,
+              decoration: AzTokens.frostedDecoration(
+                context,
+                radius: ringContainerSize / 2,
+                darker: true,
+              ),
+              alignment: Alignment.center,
+              child: ScoreRing(
+                score: score,
+                size: ringSize,
+                strokeWidth: ringStrokeWidth,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -534,18 +593,19 @@ class _CoverArt extends StatelessWidget {
     if (heroTag != null && heroTag!.isNotEmpty) {
       art = Hero(
         tag: heroTag!,
-        flightShuttleBuilder: (
-          flightContext,
-          animation,
-          flightDirection,
-          fromHeroContext,
-          toHeroContext,
-        ) {
-          return Material(
-            color: Colors.transparent,
-            child: toHeroContext.widget,
-          );
-        },
+        flightShuttleBuilder:
+            (
+              flightContext,
+              animation,
+              flightDirection,
+              fromHeroContext,
+              toHeroContext,
+            ) {
+              return Material(
+                color: Colors.transparent,
+                child: toHeroContext.widget,
+              );
+            },
         child: art,
       );
     }
@@ -578,17 +638,12 @@ class _RankingStat extends StatelessWidget {
   final AzRanking ranking;
   final bool isCompact;
 
-  const _RankingStat({
-    required this.ranking,
-    this.isCompact = false,
-  });
+  const _RankingStat({required this.ranking, this.isCompact = false});
 
   @override
   Widget build(BuildContext context) {
     final isRated = ranking.type?.toUpperCase() == 'RATED';
-    final label = isCompact
-        ? (isRated ? 'Top Rated' : 'Popular')
-        : (isRated ? 'Top rated of all time' : 'Most popular of all time');
+    final label = isRated ? 'Top rated' : 'Most popular';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -625,10 +680,7 @@ class _PlaceholderChip extends StatelessWidget {
   final double width;
   final double height;
 
-  const _PlaceholderChip({
-    required this.width,
-    this.height = 26.0,
-  });
+  const _PlaceholderChip({required this.width, this.height = 26.0});
 
   @override
   Widget build(BuildContext context) {
@@ -648,10 +700,7 @@ class _PlaceholderLine extends StatelessWidget {
   final double width;
   final double height;
 
-  const _PlaceholderLine({
-    required this.width,
-    this.height = 14.0,
-  });
+  const _PlaceholderLine({required this.width, this.height = 14.0});
 
   @override
   Widget build(BuildContext context) {
@@ -706,8 +755,9 @@ class _PlaceholderStatsRow extends StatelessWidget {
                 width: 42.0,
                 height: 16.0,
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.35),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.35,
+                  ),
                   borderRadius: BorderRadius.circular(4.0),
                 ),
               ),
@@ -716,8 +766,9 @@ class _PlaceholderStatsRow extends StatelessWidget {
                 width: 58.0,
                 height: 11.0,
                 decoration: BoxDecoration(
-                  color:
-                      colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.2,
+                  ),
                   borderRadius: BorderRadius.circular(4.0),
                 ),
               ),
@@ -731,8 +782,9 @@ class _PlaceholderStatsRow extends StatelessWidget {
                 width: 42.0,
                 height: 16.0,
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.35),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.35,
+                  ),
                   borderRadius: BorderRadius.circular(4.0),
                 ),
               ),
@@ -741,8 +793,9 @@ class _PlaceholderStatsRow extends StatelessWidget {
                 width: 58.0,
                 height: 11.0,
                 decoration: BoxDecoration(
-                  color:
-                      colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.2,
+                  ),
                   borderRadius: BorderRadius.circular(4.0),
                 ),
               ),
@@ -756,8 +809,9 @@ class _PlaceholderStatsRow extends StatelessWidget {
                 width: 42.0,
                 height: 16.0,
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.35),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.35,
+                  ),
                   borderRadius: BorderRadius.circular(4.0),
                 ),
               ),
@@ -766,8 +820,9 @@ class _PlaceholderStatsRow extends StatelessWidget {
                 width: 58.0,
                 height: 11.0,
                 decoration: BoxDecoration(
-                  color:
-                      colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.2,
+                  ),
                   borderRadius: BorderRadius.circular(4.0),
                 ),
               ),
