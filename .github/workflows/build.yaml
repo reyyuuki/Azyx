@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Setup Java
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@v4
         with:
           distribution: "adopt"
           java-version: "17"
@@ -22,7 +22,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.32.8"
+          flutter-version: "3.41.6"
 
       - name: Download and Install CMake 3.18.1
         run: |
@@ -71,12 +71,16 @@ jobs:
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
           MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
           MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
           REDIRECT_URL: ${{ secrets.REDIRECT_URL }}
         run: |
           echo "CLIENT_ID=$CLIENT_ID" > .env
           echo "CLIENT_SECRET=$CLIENT_SECRET" >> .env
           echo "MAL_CLIENT_ID=$MAL_CLIENT_ID" >> .env
           echo "MAL_CLIENT_SECRET=$MAL_CLIENT_SECRET" >> .env
+          echo "SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID" >> .env
+          echo "SIMKL_CLIENT_SECRET=$SIMKL_CLIENT_SECRET" >> .env
           echo "REDIRECT_URL=$REDIRECT_URL" >> .env
 
       - name: Get Dependencies
@@ -109,12 +113,12 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.32.8"
+          flutter-version: "3.41.6"
         
       - name: Setup .env File
         env:
@@ -122,12 +126,16 @@ jobs:
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
           MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
           MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
           REDIRECT_URL: ${{ secrets.REDIRECT_URL }}
         run: |
           echo "CLIENT_ID=$CLIENT_ID" > .env
           echo "CLIENT_SECRET=$CLIENT_SECRET" >> .env
           echo "MAL_CLIENT_ID=$MAL_CLIENT_ID" >> .env
           echo "MAL_CLIENT_SECRET=$MAL_CLIENT_SECRET" >> .env
+          echo "SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID" >> .env
+          echo "SIMKL_CLIENT_SECRET=$SIMKL_CLIENT_SECRET" >> .env
           echo "REDIRECT_URL=$REDIRECT_URL" >> .env
       - name: Get Dependencies
         run: flutter pub get
@@ -155,7 +163,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Install Dependencies
         run: |
@@ -165,7 +173,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.32.8"
+          flutter-version: "3.41.6"
 
       - name: Setup .env File
         env:
@@ -173,12 +181,16 @@ jobs:
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
           MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
           MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
           REDIRECT_URL: ${{ secrets.REDIRECT_URL }}
         run: |
           echo "CLIENT_ID=$CLIENT_ID" > .env
           echo "CLIENT_SECRET=$CLIENT_SECRET" >> .env
           echo "MAL_CLIENT_ID=$MAL_CLIENT_ID" >> .env
           echo "MAL_CLIENT_SECRET=$MAL_CLIENT_SECRET" >> .env
+          echo "SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID" >> .env
+          echo "SIMKL_CLIENT_SECRET=$SIMKL_CLIENT_SECRET" >> .env
           echo "REDIRECT_URL=$REDIRECT_URL" >> .env
 
       - name: Get Dependencies
@@ -214,12 +226,34 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
+
+      - name: Enable Git longpaths
+        run: |
+          git config --global core.longpaths true
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.32.8"
+          flutter-version: "3.41.6"
+
+      - name: Setup Inno Setup
+        shell: pwsh
+        run: |
+          $isccPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $isccPath)) {
+            $url = "https://jrsoftware.org/download.php/is.exe"
+            $installer = "$env:TEMP\innosetup.exe"
+            Invoke-WebRequest -Uri $url -OutFile $installer -UseBasicParsing
+            Start-Process -FilePath $installer -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-" -Wait -NoNewWindow
+            Start-Sleep -Seconds 5
+          }
+          $innoPath = "${env:ProgramFiles(x86)}\Inno Setup 6"
+          if (-not (Test-Path (Join-Path $innoPath "ISCC.exe"))) {
+            Write-Error "ISCC.exe not found at $innoPath"
+            exit 1
+          }
+          echo "$innoPath" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Setup .env File
         env:
@@ -227,19 +261,38 @@ jobs:
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
           MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
           MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
           REDIRECT_URL: ${{ secrets.REDIRECT_URL }}
         run: |
           echo "CLIENT_ID=$CLIENT_ID" > .env
           echo "CLIENT_SECRET=$CLIENT_SECRET" >> .env
           echo "MAL_CLIENT_ID=$MAL_CLIENT_ID" >> .env
           echo "MAL_CLIENT_SECRET=$MAL_CLIENT_SECRET" >> .env
+          echo "SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID" >> .env
+          echo "SIMKL_CLIENT_SECRET=$SIMKL_CLIENT_SECRET" >> .env
           echo "REDIRECT_URL=$REDIRECT_URL" >> .env
         
       - name: Get Dependencies
         run: flutter pub get
 
-      - name: Build Windows
-        run: flutter build windows --release
+      - name: Build Windows & Setup Installer
+        shell: pwsh
+        run: |
+          dart run inno_bundle:build --release 2>&1 | Select-String -Pattern "Compile aborted" -NotMatch
+          $issFile = "build\windows\x64\installer\Release\inno-script.iss"
+          if (-not (Test-Path $issFile)) {
+            Write-Error "ISS file not found: $issFile"
+            exit 1
+          }
+          $content = Get-Content $issFile -Raw
+          $content = $content -replace '.*Icelandic\.isl.*\r?\n', ''
+          Set-Content $issFile -Value $content -NoNewline
+          & iscc $issFile
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Inno Setup compilation failed with exit code $LASTEXITCODE"
+            exit 1
+          }
 
       - name: Create ZIP file for Windows Build
         run: |
@@ -249,7 +302,9 @@ jobs:
       - name: Release Windows Builds
         uses: ncipollo/release-action@v1
         with:
-          artifacts: "build/windows/x64/runner/Release/Azyx-Windows.zip"
+          artifacts: |
+            build/windows/x64/runner/Release/Azyx-Windows.zip
+            build/windows/x64/installer/Release/*.exe
           token: ${{ secrets.GITHUB_TOKEN }}
           allowUpdates: true
           tag: ${{ github.ref_name }}
@@ -258,12 +313,12 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.32.8"
+          flutter-version: "3.41.6"
 
       - name: Setup .env File
         env:
@@ -271,12 +326,16 @@ jobs:
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
           MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
           MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
           REDIRECT_URL: ${{ secrets.REDIRECT_URL }}
         run: |
           echo "CLIENT_ID=$CLIENT_ID" > .env
           echo "CLIENT_SECRET=$CLIENT_SECRET" >> .env
           echo "MAL_CLIENT_ID=$MAL_CLIENT_ID" >> .env
           echo "MAL_CLIENT_SECRET=$MAL_CLIENT_SECRET" >> .env
+          echo "SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID" >> .env
+          echo "SIMKL_CLIENT_SECRET=$SIMKL_CLIENT_SECRET" >> .env
           echo "REDIRECT_URL=$REDIRECT_URL" >> .env
       
       # - name: Replace auth provider 
@@ -351,7 +410,7 @@ jobs:
       - name: Release macOS Builds
         uses: ncipollo/release-action@v1
         with:
-          artifacts: "build/macos/Release/Azyx.dmg"
+          artifacts: "build/macos/Release/AzyX.dmg"
           token: ${{ secrets.GITHUB_TOKEN }}
           allowUpdates: true
           tag: ${{ github.ref_name }}

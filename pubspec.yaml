@@ -83,6 +83,7 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^4.0.0
   flutter_launcher_icons: ^0.14.0
+  inno_bundle: ^0.7.4
   isar_community_generator: ^3.3.0-dev.3
   build_runner: ^2.4.11
 
@@ -172,3 +173,11 @@ flutter:
     - family: Poppins-Bold
       fonts:
         - asset: assets/fonts/Poppins/Poppins-SemiBold.ttf
+
+inno_bundle:
+  id: 9b2c4e1a-7d3f-4e8a-9c5b-2d1f8e7a6b3c
+  publisher: Rey
+  name: AzyX
+  version: 2.7.0
+  admin: auto
+  installer_icon: ./windows/runner/resources/app_icon.ico
