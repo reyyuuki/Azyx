@@ -14,9 +14,11 @@ class HeroSection extends StatelessWidget {
   final String listButtonLabel;
   final bool isListOn;
   final bool isFavourite;
+  final bool isInLibrary;
   final VoidCallback onWatchTap;
-  final VoidCallback onListTap;
+  final VoidCallback? onListTap;
   final VoidCallback onFavTap;
+  final VoidCallback? onLibraryTap;
   final String? heroTag;
   final bool isLoading;
 
@@ -27,9 +29,11 @@ class HeroSection extends StatelessWidget {
     required this.listButtonLabel,
     required this.isListOn,
     required this.isFavourite,
+    this.isInLibrary = false,
     required this.onWatchTap,
-    required this.onListTap,
+    this.onListTap,
     required this.onFavTap,
+    this.onLibraryTap,
     this.heroTag,
     this.isLoading = false,
   });
@@ -218,12 +222,13 @@ class HeroSection extends StatelessWidget {
                 icon: const Icon(Icons.play_arrow_rounded),
                 onTap: onWatchTap,
               ),
-              _CircleActionButton(
-                icon: isListOn ? Icons.check_rounded : Icons.playlist_add_rounded,
-                color: tones.accent,
-                onTap: onListTap,
-                tooltip: listButtonLabel,
-              ),
+              if (onListTap != null)
+                _CircleActionButton(
+                  icon: isListOn ? Icons.check_rounded : Icons.playlist_add_rounded,
+                  color: tones.accent,
+                  onTap: onListTap!,
+                  tooltip: listButtonLabel,
+                ),
               _CircleActionButton(
                 icon: isFavourite
                     ? Icons.favorite_rounded
@@ -232,6 +237,15 @@ class HeroSection extends StatelessWidget {
                 onTap: onFavTap,
                 tooltip: 'Favourite',
               ),
+              if (onLibraryTap != null)
+                _CircleActionButton(
+                  icon: isInLibrary
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  color: tones.accent,
+                  onTap: onLibraryTap!,
+                  tooltip: isInLibrary ? 'In Library' : 'Add to Library',
+                ),
               if (media.trailerUrl != null && media.trailerUrl!.isNotEmpty)
                 _CircleActionButton(
                   icon: Icons.smart_display_outlined,

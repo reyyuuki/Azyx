@@ -378,13 +378,18 @@ class AnimeDetailsController extends GetxController {
     }
   }
 
+  String get _activeServiceName => switch (serviceHandler.serviceType.value) {
+        ServicesType.anilist => 'AniList',
+        ServicesType.mal => 'MyAnimeList',
+        ServicesType.simkl => 'SIMKL',
+      };
+
   Future<void> toggleFavourite() async {
     final animeId = currentAnimeId;
     if (animeId == null) return;
 
-    final token = AuthKeys.anilistToken.get<String>('');
-    if (token.isEmpty) {
-      showToast('Sign in to AniList to favourite this');
+    if (!serviceHandler.isLoggedIn.value) {
+      showToast('Sign in to $_activeServiceName to favourite this');
       return;
     }
 
@@ -394,10 +399,14 @@ class AnimeDetailsController extends GetxController {
       isFavourite.value ? 'Added to favourites' : 'Removed from favourites',
     );
 
-    final success = await serviceHandler.toggleFavourite(animeId);
-    if (!success) {
-      isFavourite.value = previous;
-      showToast('Failed to update favourites');
+    final hasAnilistAuth = AuthKeys.anilistToken.get<String>('').isNotEmpty;
+    if (serviceHandler.serviceType.value == ServicesType.anilist ||
+        hasAnilistAuth) {
+      final success = await serviceHandler.toggleFavourite(animeId);
+      if (!success) {
+        isFavourite.value = previous;
+        showToast('Failed to update favourites');
+      }
     }
   }
 
@@ -407,9 +416,8 @@ class AnimeDetailsController extends GetxController {
   Future<void> saveMediaListEntry(ListEditorResult result) async {
     final animeId = currentAnimeId;
     if (animeId == null) return;
-    final token = AuthKeys.anilistToken.get<String>('');
-    if (token.isEmpty) {
-      showToast('Sign in to AniList to save this');
+    if (!serviceHandler.isLoggedIn.value) {
+      showToast('Sign in to $_activeServiceName to save this');
       return;
     }
     final previousStatus = listStatus.value;
@@ -442,9 +450,8 @@ class AnimeDetailsController extends GetxController {
     final animeId = currentAnimeId;
     if (animeId == null) return;
 
-    final token = AuthKeys.anilistToken.get<String>('');
-    if (token.isEmpty) {
-      showToast('Sign in to AniList to save this');
+    if (!serviceHandler.isLoggedIn.value) {
+      showToast('Sign in to $_activeServiceName to save this');
       return;
     }
 

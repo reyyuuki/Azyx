@@ -1,5 +1,10 @@
+import 'package:azyx/Controllers/offline_controller.dart';
+import 'package:azyx/Controllers/services/service_handler.dart';
 import 'package:azyx/Database/isar_models/anime_details_data.dart';
+import 'package:azyx/Database/isar_models/category.dart';
 import 'package:azyx/Database/isar_models/offline_item.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_bottom_sheet.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_dialog.dart';
 import 'package:azyx/Models/carousale_data.dart';
 import 'package:azyx/Screens/Anime/Details/controller/anime_details_controller.dart';
 import 'package:azyx/Screens/Anime/Details/tokens/az_tokens.dart';
@@ -82,6 +87,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   late final String _controllerTag;
   late final AnimeDetailsController _controller;
   final ValueNotifier<bool> _showBackButton = ValueNotifier<bool>(true);
+  final RxBool _isInLibrary = false.obs;
   double _lastScrollOffset = 0.0;
 
   @override
@@ -110,6 +116,219 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     );
 
     _controller.scrollController.addListener(_handleTopBarScroll);
+    _refreshLibraryState();
+  }
+
+  Future<void> _refreshLibraryState() async {
+    final idStr = _resolveAnimeId()?.toString();
+    if (idStr == null || idStr.isEmpty) return;
+    try {
+      final cats = await offlineController.getAnimeCategoriesList();
+      final inLib = cats.any((c) => c.anilistIds?.contains(idStr) ?? false);
+      if (mounted) _isInLibrary.value = inLib;
+    } catch (_) {}
+  }
+
+  Future<void> _openLibrarySheet(BuildContext context) async {
+    final media = _controller.mediaData.value;
+    final idStr = (media.id ?? _resolveAnimeId()?.toString() ?? '').trim();
+    if (idStr.isEmpty) return;
+
+    final cs = Theme.of(context).colorScheme;
+    await AzyxBottomSheet.show(
+      context,
+      title: 'Add to Library',
+      icon: Icons.bookmark_add_rounded,
+      child: StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          return FutureBuilder<List<Category>>(
+            future: offlineController.getAnimeCategoriesList(),
+            builder: (ctx, snapshot) {
+              final cats = snapshot.data ?? <Category>[];
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (cats.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'No categories yet. Create one to save this anime to your library.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  else
+                    Flexible(
+                      fit: FlexFit.loose,
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: cats.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (_, i) {
+                          final cat = cats[i];
+                          final inCat =
+                              cat.anilistIds?.contains(idStr) ?? false;
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () async {
+                              if (inCat) {
+                                final items = await offlineController
+                                    .getOfflineAnimeList();
+                                final match = items.firstWhereOrNull(
+                                  (e) => e.mediaData?.id == idStr,
+                                );
+                                if (match != null) {
+                                  offlineController.removeOfflineItem(
+                                    match,
+                                    cat,
+                                  );
+                                } else {
+                                  offlineController.removeFromCategory(
+                                    cat,
+                                    idStr,
+                                  );
+                                }
+                              } else {
+                                final item = OfflineItem(
+                                  number: media.episodes?.toString() ?? '0',
+                                  mediaType: 1,
+                                  animeTitle:
+                                      media.title ?? media.titleRomaji ?? '',
+                                  mediaData: media,
+                                  episodesList:
+                                      _controller.episodesList.toList(),
+                                );
+                                offlineController.addOfflineItem(item, cat);
+                              }
+                              await Future.delayed(
+                                const Duration(milliseconds: 60),
+                              );
+                              await _refreshLibraryState();
+                              setSheetState(() {});
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: inCat
+                                    ? cs.primary.withValues(alpha: 0.14)
+                                    : cs.surface.withValues(alpha: 0.4),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: inCat
+                                      ? cs.primary.withValues(alpha: 0.5)
+                                      : cs.outlineVariant.withValues(
+                                          alpha: 0.16,
+                                        ),
+                                  width: inCat ? 1.1 : 0.8,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    inCat
+                                        ? Icons.bookmark_rounded
+                                        : Icons.bookmark_border_rounded,
+                                    color: inCat
+                                        ? cs.primary
+                                        : cs.onSurfaceVariant,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      cat.name ?? 'Category',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: inCat
+                                            ? cs.primary
+                                            : cs.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    inCat
+                                        ? Icons.check_circle_rounded
+                                        : Icons.add_circle_outline_rounded,
+                                    color: inCat
+                                        ? cs.primary
+                                        : cs.onSurfaceVariant.withValues(
+                                            alpha: 0.55,
+                                          ),
+                                    size: 20,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      var categoryName = '';
+                      final created = await AzyxDialog.show<String>(
+                        sheetCtx,
+                        title: 'New Category',
+                        icon: Icons.create_new_folder_rounded,
+                        child: TextFormField(
+                          autofocus: true,
+                          onChanged: (v) => categoryName = v,
+                          decoration: InputDecoration(
+                            hintText: 'Category name...',
+                            filled: true,
+                            fillColor: cs.surfaceContainerHighest.withValues(
+                              alpha: 0.45,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                          onFieldSubmitted: (v) =>
+                              Navigator.of(sheetCtx).pop(v.trim()),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(sheetCtx).pop(),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(sheetCtx)
+                                .pop(categoryName.trim()),
+                            child: const Text('Create'),
+                          ),
+                        ],
+                      );
+                      if (created != null && created.isNotEmpty) {
+                        offlineController.createCategory(created);
+                        await Future.delayed(const Duration(milliseconds: 60));
+                        setSheetState(() {});
+                      }
+                    },
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Create Category'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
   }
 
   void _handleTopBarScroll() {
@@ -145,6 +364,10 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   }
 
   void _openListSheet(BuildContext context) {
+    if (!serviceHandler.isLoggedIn.value) {
+      _controller.showToast('Sign in to manage your list');
+      return;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -232,9 +455,13 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                         listButtonLabel: listButtonLabel,
                         isListOn: isListOn,
                         isFavourite: isFav,
+                        isInLibrary: _isInLibrary.value,
                         onWatchTap: () => _controller.onPrimaryAction(context),
-                        onListTap: () => _openListSheet(context),
+                        onListTap: serviceHandler.isLoggedIn.value
+                            ? () => _openListSheet(context)
+                            : null,
                         onFavTap: () => _controller.toggleFavourite(),
+                        onLibraryTap: () => _openLibrarySheet(context),
                         heroTag: widget.tagg,
                         isLoading: isLoading,
                       ),
@@ -494,10 +721,14 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   child: MobileDock(
                     primaryLabel: primaryLabel,
                     onWatchTap: () => _controller.onPrimaryAction(context),
-                    onListTap: () => _openListSheet(context),
+                    onListTap: serviceHandler.isLoggedIn.value
+                        ? () => _openListSheet(context)
+                        : null,
                     onFavTap: () => _controller.toggleFavourite(),
+                    onLibraryTap: () => _openLibrarySheet(context),
                     isFavourite: isFav,
                     isListOn: isListOn,
+                    isInLibrary: _isInLibrary.value,
                   ),
                 ),
               AzToast(controller: _controller),

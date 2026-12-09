@@ -6,19 +6,23 @@ import 'package:flutter/material.dart';
 class MobileDock extends StatelessWidget {
   final String primaryLabel;
   final VoidCallback onWatchTap;
-  final VoidCallback onListTap;
+  final VoidCallback? onListTap;
   final VoidCallback onFavTap;
+  final VoidCallback? onLibraryTap;
   final bool isFavourite;
   final bool isListOn;
+  final bool isInLibrary;
 
   const MobileDock({
     super.key,
     required this.primaryLabel,
     required this.onWatchTap,
-    required this.onListTap,
+    this.onListTap,
     required this.onFavTap,
+    this.onLibraryTap,
     required this.isFavourite,
     this.isListOn = false,
+    this.isInLibrary = false,
   });
 
   @override
@@ -50,13 +54,15 @@ class MobileDock extends StatelessWidget {
                 onTap: onWatchTap,
               ),
             ),
-            const SizedBox(width: 10.0),
-            AzButton.square(
-              icon: const Icon(Icons.playlist_add_rounded),
-              isOn: isListOn,
-              onTap: onListTap,
-              semanticsLabel: 'Add to list',
-            ),
+            if (onListTap != null) ...[
+              const SizedBox(width: 10.0),
+              AzButton.square(
+                icon: const Icon(Icons.playlist_add_rounded),
+                isOn: isListOn,
+                onTap: onListTap!,
+                semanticsLabel: 'Add to list',
+              ),
+            ],
             const SizedBox(width: 10.0),
             AzButton.square(
               icon: Icon(
@@ -69,6 +75,20 @@ class MobileDock extends StatelessWidget {
               onTap: onFavTap,
               semanticsLabel: 'Favourite',
             ),
+            if (onLibraryTap != null) ...[
+              const SizedBox(width: 10.0),
+              AzButton.square(
+                icon: Icon(
+                  isInLibrary
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  color: isInLibrary ? tones.accent : null,
+                ),
+                isOn: isInLibrary,
+                onTap: onLibraryTap!,
+                semanticsLabel: 'Add to library',
+              ),
+            ],
           ],
         ),
       ),
