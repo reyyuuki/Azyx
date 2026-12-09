@@ -194,21 +194,14 @@ class _LibraryScreenState extends State<LibraryScreen>
                 builder: (context, itemSnap) {
                   final allItems = itemSnap.data ?? [];
                   final filtered = _filterItems(allItems);
-                  return Obx(() {
-                    final histList = _contentType == LibraryContentType.anime
-                        ? localHistoryController.animeWatchingHistory
-                        : localHistoryController.mangaReadingHistory;
-                    return CustomScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      slivers: [
-                        SliverToBoxAdapter(child: _buildTopBar(cs)),
-                        SliverToBoxAdapter(child: _buildTypeChips(cs)),
-                        SliverToBoxAdapter(
-                          child: _buildHistorySection(cs, histList, allItems),
-                        ),
-                        SliverToBoxAdapter(
-                          child: _buildStatsRow(cs, allItems, categories),
-                        ),
+                  return CustomScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    slivers: [
+                      SliverToBoxAdapter(child: _buildTopBar(cs)),
+                      SliverToBoxAdapter(child: _buildTypeChips(cs)),
+                      SliverToBoxAdapter(
+                        child: Obx(() => _buildStatsRow(cs, allItems, categories)),
+                      ),
                         SliverToBoxAdapter(
                           child: _buildCategorySection(
                             cs,
@@ -243,7 +236,6 @@ class _LibraryScreenState extends State<LibraryScreen>
                         const SliverToBoxAdapter(child: SizedBox(height: 100)),
                       ],
                     );
-                  });
                 },
               );
             },
@@ -1022,27 +1014,29 @@ class _LibraryScreenState extends State<LibraryScreen>
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(24),
                     ),
-                    child: CachedNetworkImage(
-                      imageUrl:
-                          (media?.image != null &&
-                              media!.image!.trim().isNotEmpty &&
-                              media.image!.startsWith('http'))
-                          ? media.image!
-                          : 'https://raw.githubusercontent.com/RyanYuuki/AnymeX/main/assets/images/sticker.png',
-                      fit: BoxFit.cover,
-                      placeholder: (_, __) => Container(
-                        color: cs.surfaceContainerHighest.withValues(
-                          alpha: 0.35,
-                        ),
-                      ),
-                      errorWidget: (_, __, ___) => Container(
-                        color: cs.surfaceContainerHighest,
-                        child: Icon(
-                          Icons.image_not_supported_outlined,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
+                    child: (media?.image != null &&
+                            media!.image!.trim().isNotEmpty &&
+                            media.image!.startsWith('http'))
+                        ? CachedNetworkImage(
+                            imageUrl: media.image!,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => Container(
+                              color: cs.surfaceContainerHighest.withValues(
+                                alpha: 0.35,
+                              ),
+                            ),
+                            errorWidget: (_, __, ___) => Container(
+                              color: cs.surfaceContainerHighest,
+                              child: Icon(
+                                Icons.image_not_supported_outlined,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          )
+                        : Image.asset(
+                            'assets/images/icon.jpg',
+                            fit: BoxFit.cover,
+                          ),
                   ),
                   Positioned.fill(
                     child: DecoratedBox(
@@ -1065,37 +1059,34 @@ class _LibraryScreenState extends State<LibraryScreen>
                     Positioned(
                       top: 10,
                       left: 10,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              color: Colors.amber,
+                              size: 13,
                             ),
-                            color: Colors.black.withOpacity(0.45),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.star_rounded,
-                                  color: Colors.amber,
-                                  size: 13,
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  formattedRating,
-                                  style: const TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
+                            const SizedBox(width: 3),
+                            Text(
+                              formattedRating,
+                              style: const TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ),
@@ -1234,22 +1225,19 @@ class _LibraryScreenState extends State<LibraryScreen>
       color = cs.primary;
       label = 'Saved';
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          color: Colors.black.withOpacity(0.4),
-          child: Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.5,
-              color: color,
-            ),
-          ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.62),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label.toUpperCase(),
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 0.5,
+          color: color,
         ),
       ),
     );

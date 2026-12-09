@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:azyx/Controllers/local_history_controller.dart';
+import 'package:azyx/Controllers/services/service_handler.dart';
 import 'package:azyx/Controllers/source/source_controller.dart';
 import 'package:azyx/Models/anilist_user_data.dart';
 import 'package:azyx/Models/anime_all_data.dart';
@@ -156,107 +157,349 @@ class UserListsCard extends StatelessWidget {
   final Rx<User> userData;
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return SliverToBoxAdapter(
-      child: Obx(
-        () => userData.value.name == null || userData.value.name!.isEmpty
-            ? const SizedBox.shrink()
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: context.theme.colorScheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: context.theme.colorScheme.primary.withOpacity(
-                        0.15,
-                      ),
-                      width: 1.2,
+      child: Obx(() {
+        if (userData.value.name == null || userData.value.name!.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final animeList = serviceHandler.userAnimeList;
+        final mangaList = serviceHandler.userMangaList;
+        final animeWatchingCount = animeList
+            .where((e) => (e.status ?? '').toLowerCase().contains('current'))
+            .length;
+        final mangaReadingCount = mangaList
+            .where((e) => (e.status ?? '').toLowerCase().contains('current'))
+            .length;
+        final animePosters = animeList
+            .map((e) => e.image ?? '')
+            .where((url) => url.isNotEmpty)
+            .take(3)
+            .toList();
+        final mangaPosters = mangaList
+            .map((e) => e.image ?? '')
+            .where((url) => url.isNotEmpty)
+            .take(3)
+            .toList();
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: context.theme.colorScheme.primary.withOpacity(
-                          0.04,
-                        ),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
+                    decoration: BoxDecoration(
+                      color: cs.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(
+                        color: cs.primary.withValues(alpha: 0.22),
                       ),
-                    ],
+                    ),
+                    child: AzyXText(
+                      text: "MY COLLECTIONS",
+                      fontSize: 10,
+                      color: cs.primary,
+                      fontVariant: FontVariant.bold,
+                    ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.theme.colorScheme.primary
-                                .withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(
-                              color: context.theme.colorScheme.primary
-                                  .withOpacity(0.2),
-                              width: 1,
-                            ),
-                          ),
-                          child: AzyXText(
-                            text: "MY COLLECTIONS",
-                            fontSize: 10,
-                            color: context.theme.colorScheme.primary,
-                            fontVariant: FontVariant.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const AzyXText(
-                          text: "Your Collections",
-                          fontSize: 20,
-                          color: Colors.white,
-                          fontVariant: FontVariant.bold,
-                        ),
-                        const SizedBox(height: 8),
-                        AzyXText(
-                          text:
-                              "Access your personalized anime and manga lists",
-                          fontSize: 14,
-                          color: context.theme.colorScheme.onSurfaceVariant,
-                          fontVariant: FontVariant.regular,
-                        ),
-                        const SizedBox(height: 20),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: buildModernButton(
-                                context: context,
-                                title: "Anime",
-                                icon: Icons.movie_filter,
-                                subtitle: "Your watched shows",
-                                onTap: () {
-                                  Get.to(() => UserListPage(isManga: false));
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: buildModernButton(
-                                context: context,
-                                title: "Manga",
-                                icon: Broken.book,
-                                subtitle: "Your reading list",
-                                onTap: () {
-                                  Get.to(() => UserListPage(isManga: true));
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                  const Spacer(),
+                  Text(
+                    "${animeList.length + mangaList.length} titles synced",
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _MobileCollectionShowcaseCard(
+                title: "Anime List",
+                subtitle: animeWatchingCount > 0
+                    ? "$animeWatchingCount currently watching"
+                    : "Explore your watched shows",
+                count: animeList.length,
+                icon: Icons.movie_filter_rounded,
+                accentColor: cs.primary,
+                posterUrls: animePosters,
+                onTap: () => Get.to(() => const UserListPage(isManga: false)),
+              ),
+              const SizedBox(height: 12),
+              _MobileCollectionShowcaseCard(
+                title: "Manga List",
+                subtitle: mangaReadingCount > 0
+                    ? "$mangaReadingCount currently reading"
+                    : "Explore your reading list",
+                count: mangaList.length,
+                icon: Broken.book,
+                accentColor: cs.tertiary,
+                posterUrls: mangaPosters,
+                onTap: () => Get.to(() => const UserListPage(isManga: true)),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+}
+
+class _MobileCollectionShowcaseCard extends StatefulWidget {
+  final String title;
+  final String subtitle;
+  final int count;
+  final IconData icon;
+  final Color accentColor;
+  final List<String> posterUrls;
+  final VoidCallback onTap;
+
+  const _MobileCollectionShowcaseCard({
+    required this.title,
+    required this.subtitle,
+    required this.count,
+    required this.icon,
+    required this.accentColor,
+    required this.posterUrls,
+    required this.onTap,
+  });
+
+  @override
+  State<_MobileCollectionShowcaseCard> createState() =>
+      _MobileCollectionShowcaseCardState();
+}
+
+class _MobileCollectionShowcaseCardState
+    extends State<_MobileCollectionShowcaseCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final urls = widget.posterUrls;
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        widget.onTap();
+      },
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.98 : 1.0,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
+        child: Container(
+          height: 144,
+          decoration: BoxDecoration(
+            color: cs.surfaceContainer.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: _pressed
+                  ? widget.accentColor.withValues(alpha: 0.55)
+                  : cs.outlineVariant.withValues(alpha: 0.18),
+              width: 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: widget.accentColor.withValues(
+                  alpha: _pressed ? 0.18 : 0.06,
+                ),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Stack(
+              children: [
+                if (urls.isNotEmpty)
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: 0.22,
+                      child: CachedNetworkImage(
+                        imageUrl: urls.first,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [
+                          cs.surface.withValues(alpha: 0.94),
+                          cs.surface.withValues(alpha: 0.78),
+                          cs.surface.withValues(alpha: 0.42),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+                Positioned(
+                  right: 14,
+                  top: 16,
+                  bottom: 16,
+                  width: 132,
+                  child: urls.isEmpty
+                      ? Align(
+                          alignment: Alignment.centerRight,
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: widget.accentColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: Icon(
+                              widget.icon,
+                              color: widget.accentColor,
+                              size: 28,
+                            ),
+                          ),
+                        )
+                      : Stack(
+                          alignment: Alignment.centerRight,
+                          children: List.generate(urls.length, (i) {
+                            final reverseIndex = urls.length - 1 - i;
+                            final angle = (reverseIndex - 1) * 0.09;
+                            final rightOffset = reverseIndex * 22.0;
+                            final scale = 1.0 - (reverseIndex * 0.06);
+                            return Positioned(
+                              right: rightOffset,
+                              child: Transform.rotate(
+                                angle: angle,
+                                child: Transform.scale(
+                                  scale: scale,
+                                  child: Container(
+                                    width: 70,
+                                    height: 102,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.22,
+                                        ),
+                                        width: 1,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.35,
+                                          ),
+                                          blurRadius: 10,
+                                          offset: const Offset(-2, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(11),
+                                      child: CachedNetworkImage(
+                                        imageUrl: urls[reverseIndex],
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 152, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: widget.accentColor.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Icon(
+                              widget.icon,
+                              color: widget.accentColor,
+                              size: 16,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: AzyXText(
+                              text: widget.title,
+                              fontSize: 15,
+                              fontVariant: FontVariant.bold,
+                              color: cs.onSurface,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            '${widget.count}',
+                            style: TextStyle(
+                              fontFamily: 'Poppins-Bold',
+                              fontSize: 32,
+                              fontWeight: FontWeight.w800,
+                              height: 1.0,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'entries',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              widget.subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: widget.accentColor,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 15,
+                            color: widget.accentColor,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

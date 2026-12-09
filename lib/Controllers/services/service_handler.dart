@@ -99,5 +99,8 @@ class ServiceHandler extends GetxController {
     AuthKeys.serviceType.set(type.index);
     serviceType.value = type;
     fetchHomePage();
+    if (onlineService.isLoggedIn.value) {
+      onlineService.refresh();
+    }
   }
 }

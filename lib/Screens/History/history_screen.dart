@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:developer';
+import 'dart:math' as math;
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:azyx/Controllers/source/source_controller.dart';
 import 'package:azyx/Controllers/local_history_controller.dart';
@@ -8,6 +9,7 @@ import 'package:azyx/Database/isar_models/local_history_item.dart';
 import 'package:azyx/Models/anime_all_data.dart';
 import 'package:azyx/Screens/Anime/Watch/watch_screen.dart';
 import 'package:azyx/Screens/Manga/Read/view/read.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_dialog.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
@@ -473,240 +475,288 @@ class _HistoryScreenState extends State<HistoryScreen>
     bool isAnime,
   ) {
     final cs = Theme.of(context).colorScheme;
-    int currentSecs =
+    final currentSecs =
         item.currentTimeSeconds ??
         (item.currentPage != null ? item.currentPage! + 1 : 0);
-    int totalSecs = item.totalDurationSeconds ?? 0;
+    final totalSecs = item.totalDurationSeconds ?? 0;
     final watchProgress = totalSecs > 0
         ? (currentSecs / totalSecs).clamp(0.0, 1.0)
         : 0.0;
-    return GestureDetector(
-      onTap: () => handleTap(item, isAnime),
+    final progressPercent = (watchProgress * 100).round();
+    final progressLabel = (item.progress != null && item.progress!.isNotEmpty)
+        ? item.progress!
+        : (isAnime ? 'Watching' : 'Reading');
+    final detailLabel = isAnime
+        ? (totalSecs > 0
+              ? '${_formatDuration(currentSecs)} / ${_formatDuration(totalSecs)}'
+              : '')
+        : () {
+            final current =
+                item.currentTimeSeconds ??
+                (item.currentPage != null ? item.currentPage! + 1 : null);
+            final total = item.totalDurationSeconds;
+            if (current != null && total != null && total > 0) {
+              return 'Page $current / $total';
+            } else if (current != null) {
+              return 'Page $current';
+            }
+            return '';
+          }();
+
+    return Material(
+      color: Colors.transparent,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: 14),
         decoration: BoxDecoration(
           gradient: settingsController.isGradient.value
               ? LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    cs.surfaceContainerHigh.withOpacity(0.6),
-                    cs.surfaceContainerLow.withOpacity(0.4),
+                    cs.surfaceContainerHigh.withValues(alpha: 0.72),
+                    cs.surfaceContainerLow.withValues(alpha: 0.5),
                   ],
                 )
               : null,
           color: settingsController.isGradient.value
               ? null
-              : cs.surfaceContainerHigh.withOpacity(0.5),
-          borderRadius: BorderRadius.circular(24),
+              : cs.surfaceContainerHigh.withValues(alpha: 0.58),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: cs.outlineVariant.withOpacity(0.15),
+            color: cs.outlineVariant.withValues(alpha: 0.2),
             width: 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () => handleTap(item, isAnime),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.25),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
+                Stack(
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.28),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: Stack(
-                    children: [
-                      ClipRRect(
+                      child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
                         child: CachedNetworkImage(
                           imageUrl: item.image ?? '',
-                          width: 85,
-                          height: 120,
+                          width: 86,
+                          height: 122,
                           fit: BoxFit.cover,
                           placeholder: (context, url) => Container(
-                            width: 85,
-                            height: 120,
+                            width: 86,
+                            height: 122,
                             color: cs.surfaceContainerHighest.withValues(
                               alpha: 0.35,
                             ),
                           ),
                           errorWidget: (context, url, err) => Container(
-                            width: 85,
-                            height: 120,
+                            width: 86,
+                            height: 122,
                             color: cs.surfaceContainerHighest,
                             child: Icon(Broken.image, color: cs.outline),
                           ),
                         ),
                       ),
-                      Positioned(
-                        bottom: 8,
-                        right: 8,
-                        child: _PlayStoreProgressIndicator(
-                          progress: watchProgress,
-                          icon: isAnime
+                    ),
+                    Positioned(
+                      bottom: 6,
+                      right: 6,
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: cs.primary,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: cs.primary.withValues(alpha: 0.4),
+                              blurRadius: 8,
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          isAnime
                               ? Icons.play_arrow_rounded
                               : Icons.menu_book_rounded,
-                          size: 30,
+                          size: 16,
+                          color: cs.onPrimary,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      AzyXText(
-                        text: item.title ?? 'Unknown',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        fontSize: 15,
-                        fontVariant: FontVariant.bold,
-                        color: cs.onSurface,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: AzyXText(
+                              text: item.title ?? 'Unknown',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              fontSize: 15,
+                              fontVariant: FontVariant.bold,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () {
+                              if (item.mediaId != null) {
+                                if (isAnime) {
+                                  _controller.removeFromWatchingHistory(
+                                    item.mediaId!,
+                                  );
+                                } else {
+                                  _controller.removeFromReadingHistory(
+                                    item.mediaId!,
+                                  );
+                                }
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                color: cs.errorContainer.withValues(
+                                  alpha: 0.16,
+                                ),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                Broken.trash,
+                                size: 16,
+                                color: cs.error,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 6),
-                      if (isAnime) ...[
-                        if (item.progress != null && item.progress!.isNotEmpty)
-                          AzyXText(
-                            text: item.progress!,
-                            fontSize: 12,
-                            color: cs.primary,
-                            fontVariant: FontVariant.bold,
-                          )
-                        else
-                          AzyXText(
-                            text: "Watching",
-                            fontSize: 12,
-                            color: cs.primary,
-                            fontVariant: FontVariant.bold,
-                          ),
-                        if (item.totalDurationSeconds != null) ...[
-                          const SizedBox(height: 2),
-                          AzyXText(
-                            text:
-                                "${_formatDuration(currentSecs)} / ${_formatDuration(totalSecs)}",
-                            fontSize: 11,
-                            color: cs.onSurfaceVariant.withOpacity(0.8),
-                          ),
-                        ],
-                      ] else ...[
-                        if (item.progress != null && item.progress!.isNotEmpty)
-                          AzyXText(
-                            text: item.progress!,
-                            fontSize: 12,
-                            color: cs.primary,
-                            fontVariant: FontVariant.bold,
-                          )
-                        else if (item.currentPage != null ||
-                            item.currentTimeSeconds != null)
-                          AzyXText(
-                            text: "Reading",
-                            fontSize: 12,
-                            color: cs.primary,
-                            fontVariant: FontVariant.bold,
-                          ),
-                        if (item.currentTimeSeconds != null ||
-                            item.currentPage != null) ...[
-                          const SizedBox(height: 2),
-                          AzyXText(
-                            text: () {
-                              final current =
-                                  item.currentTimeSeconds ??
-                                  (item.currentPage != null
-                                      ? item.currentPage! + 1
-                                      : null);
-                              final total = item.totalDurationSeconds;
-                              if (current != null &&
-                                  total != null &&
-                                  total > 0) {
-                                return "Page $current/$total";
-                              } else if (current != null) {
-                                return "Page $current";
-                              }
-                              return "";
-                            }(),
-                            fontSize: 11,
-                            color: cs.onSurfaceVariant.withOpacity(0.8),
-                          ),
-                        ],
-                      ],
-                      const SizedBox(height: 8),
                       Row(
                         children: [
-                          if (item.sourceName != null &&
-                              item.sourceName!.isNotEmpty) ...[
-                            Container(
+                          Flexible(
+                            child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: cs.primaryContainer.withOpacity(0.35),
+                                color: cs.primary.withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: cs.primary.withOpacity(0.15),
-                                  width: 0.5,
+                              ),
+                              child: Text(
+                                progressLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: cs.primary,
                                 ),
                               ),
-                              child: AzyXText(
-                                text: item.sourceName!,
-                                fontSize: 10,
-                                fontVariant: FontVariant.bold,
-                                color: cs.primary,
+                            ),
+                          ),
+                          if (totalSecs > 0) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              '$progressPercent%',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      _WavyProgressLoader(
+                        progress: watchProgress,
+                        activeColor: cs.primary,
+                        trackColor: cs.outlineVariant.withValues(alpha: 0.25),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          if (detailLabel.isNotEmpty) ...[
+                            Text(
+                              detailLabel,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                            const Spacer(),
+                          ],
+                          if (item.sourceName != null &&
+                              item.sourceName!.isNotEmpty) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cs.surfaceContainerHighest.withValues(
+                                  alpha: 0.7,
+                                ),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                item.sourceName!,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: cs.onSurfaceVariant,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
                           ],
                           Icon(
                             Broken.clock,
-                            size: 12,
-                            color: cs.onSurfaceVariant.withOpacity(0.6),
+                            size: 11,
+                            color: cs.onSurfaceVariant.withValues(alpha: 0.65),
                           ),
                           const SizedBox(width: 4),
-                          AzyXText(
-                            text: _formatLastWatched(item.lastWatched),
-                            fontSize: 11,
-                            color: cs.onSurfaceVariant.withOpacity(0.6),
+                          Text(
+                            _formatLastWatched(item.lastWatched),
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: cs.onSurfaceVariant.withValues(
+                                alpha: 0.65,
+                              ),
+                            ),
                           ),
                         ],
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  style: IconButton.styleFrom(
-                    backgroundColor: cs.errorContainer.withOpacity(0.12),
-                    hoverColor: cs.errorContainer.withOpacity(0.2),
-                    highlightColor: cs.errorContainer.withOpacity(0.2),
-                    padding: const EdgeInsets.all(10),
-                  ),
-                  icon: Icon(Broken.trash, size: 18, color: cs.error),
-                  onPressed: () {
-                    if (item.mediaId != null) {
-                      if (isAnime) {
-                        _controller.removeFromWatchingHistory(item.mediaId!);
-                      } else {
-                        _controller.removeFromReadingHistory(item.mediaId!);
-                      }
-                    }
-                  },
                 ),
               ],
             ),
@@ -716,127 +766,162 @@ class _HistoryScreenState extends State<HistoryScreen>
     );
   }
 
-  void _showClearHistoryDialog(BuildContext context) {
+  void _showClearHistoryDialog(BuildContext context) async {
     final cs = Theme.of(context).colorScheme;
     final isAnime = _tabController.index == 0;
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: cs.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Row(
-          children: [
-            Icon(Broken.warning_2, color: cs.error, size: 24),
-            const SizedBox(width: 12),
-            AzyXText(
-              text: isAnime ? "Clear Anime History" : "Clear Manga History",
-              fontVariant: FontVariant.bold,
-              fontSize: 18,
-              color: cs.onSurface,
-            ),
-          ],
+    final confirmed = await AzyxDialog.confirm(
+      context,
+      title: isAnime ? "Clear Anime History" : "Clear Manga History",
+      message:
+          "Are you sure you want to clear your entire ${isAnime ? 'anime' : 'manga'} history? This action cannot be undone.",
+      confirmLabel: "Clear All",
+      icon: Broken.warning_2,
+      isDestructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    if (isAnime) {
+      _controller.clearAnimeHistory();
+    } else {
+      _controller.clearMangaHistory();
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("${isAnime ? 'Anime' : 'Manga'} history cleared"),
+        backgroundColor: cs.primary,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
         ),
-        content: AzyXText(
-          text:
-              "Are you sure you want to clear your entire ${isAnime ? 'anime' : 'manga'} history? This action cannot be undone.",
-          fontSize: 14,
-          color: cs.onSurfaceVariant,
-          maxLines: 4,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: AzyXText(
-              text: "Cancel",
-              color: cs.onSurfaceVariant,
-              fontVariant: FontVariant.bold,
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              if (isAnime) {
-                _controller.clearAnimeHistory();
-              } else {
-                _controller.clearMangaHistory();
-              }
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    "${isAnime ? 'Anime' : 'Manga'} history cleared",
-                  ),
-                  backgroundColor: cs.primary,
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              );
-            },
-            child: AzyXText(
-              text: "Clear All",
-              color: cs.error,
-              fontVariant: FontVariant.bold,
-            ),
-          ),
-        ],
       ),
     );
   }
 }
 
-class _PlayStoreProgressIndicator extends StatelessWidget {
+class _WavyProgressLoader extends StatefulWidget {
   final double progress;
-  final IconData icon;
-  final double size;
-  const _PlayStoreProgressIndicator({
+  final Color activeColor;
+  final Color trackColor;
+
+  const _WavyProgressLoader({
     required this.progress,
-    required this.icon,
-    this.size = 32,
+    required this.activeColor,
+    required this.trackColor,
   });
+
+  @override
+  State<_WavyProgressLoader> createState() => _WavyProgressLoaderState();
+}
+
+class _WavyProgressLoaderState extends State<_WavyProgressLoader>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.65),
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox(
-            width: size - 6,
-            height: size - 6,
-            child: CircularProgressIndicator(
-              value: 1.0,
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                cs.primary.withOpacity(0.15),
-              ),
+    return SizedBox(
+      height: 12,
+      width: double.infinity,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          return CustomPaint(
+            painter: _WavyProgressPainter(
+              progress: widget.progress.clamp(0.0, 1.0),
+              phase: _controller.value * 2 * math.pi,
+              activeColor: widget.activeColor,
+              trackColor: widget.trackColor,
             ),
-          ),
-          SizedBox(
-            width: size - 6,
-            height: size - 6,
-            child: CircularProgressIndicator(
-              value: progress,
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(cs.primary),
-            ),
-          ),
-          Icon(icon, size: size * 0.45, color: Colors.white),
-        ],
+          );
+        },
       ),
     );
+  }
+}
+
+class _WavyProgressPainter extends CustomPainter {
+  final double progress;
+  final double phase;
+  final Color activeColor;
+  final Color trackColor;
+
+  _WavyProgressPainter({
+    required this.progress,
+    required this.phase,
+    required this.activeColor,
+    required this.trackColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centerY = size.height / 2;
+    final activeWidth = size.width * progress;
+
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..strokeWidth = 3.0
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    if (activeWidth < size.width) {
+      canvas.drawLine(
+        Offset(activeWidth, centerY),
+        Offset(size.width, centerY),
+        trackPaint,
+      );
+    }
+
+    if (activeWidth <= 0) return;
+
+    final wavePath = Path();
+    const amplitude = 2.4;
+    const wavelength = 18.0;
+
+    for (double x = 0; x <= activeWidth; x += 2.0) {
+      final y =
+          centerY + math.sin((x / wavelength) * 2 * math.pi + phase) * amplitude;
+      if (x == 0) {
+        wavePath.moveTo(x, y);
+      } else {
+        wavePath.lineTo(x, y);
+      }
+    }
+
+    final wavePaint = Paint()
+      ..color = activeColor
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawPath(wavePath, wavePaint);
+
+    final endY =
+        centerY +
+        math.sin((activeWidth / wavelength) * 2 * math.pi + phase) * amplitude;
+    final dotPaint = Paint()..color = activeColor;
+    canvas.drawCircle(Offset(activeWidth, endY), 3.6, dotPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _WavyProgressPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.phase != phase ||
+        oldDelegate.activeColor != activeColor ||
+        oldDelegate.trackColor != trackColor;
   }
 }

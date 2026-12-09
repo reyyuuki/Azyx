@@ -106,14 +106,19 @@ const LocalHistoryItemSchema = CollectionSchema(
   deserializeProp: _localHistoryItemDeserializeProp,
   idName: r'id',
   indexes: {
-    r'mediaId': IndexSchema(
-      id: -8001372983137409759,
-      name: r'mediaId',
+    r'mediaId_mediaType': IndexSchema(
+      id: 7833432949997308984,
+      name: r'mediaId_mediaType',
       unique: true,
       replace: false,
       properties: [
         IndexPropertySchema(
           name: r'mediaId',
+          type: IndexType.value,
+          caseSensitive: false,
+        ),
+        IndexPropertySchema(
+          name: r'mediaType',
           type: IndexType.value,
           caseSensitive: false,
         ),
@@ -405,59 +410,123 @@ void _localHistoryItemAttach(
 }
 
 extension LocalHistoryItemByIndex on IsarCollection<LocalHistoryItem> {
-  Future<LocalHistoryItem?> getByMediaId(int? mediaId) {
-    return getByIndex(r'mediaId', [mediaId]);
+  Future<LocalHistoryItem?> getByMediaIdMediaType(
+    int? mediaId,
+    HistoryMediaType? mediaType,
+  ) {
+    return getByIndex(r'mediaId_mediaType', [mediaId, mediaType]);
   }
 
-  LocalHistoryItem? getByMediaIdSync(int? mediaId) {
-    return getByIndexSync(r'mediaId', [mediaId]);
+  LocalHistoryItem? getByMediaIdMediaTypeSync(
+    int? mediaId,
+    HistoryMediaType? mediaType,
+  ) {
+    return getByIndexSync(r'mediaId_mediaType', [mediaId, mediaType]);
   }
 
-  Future<bool> deleteByMediaId(int? mediaId) {
-    return deleteByIndex(r'mediaId', [mediaId]);
+  Future<bool> deleteByMediaIdMediaType(
+    int? mediaId,
+    HistoryMediaType? mediaType,
+  ) {
+    return deleteByIndex(r'mediaId_mediaType', [mediaId, mediaType]);
   }
 
-  bool deleteByMediaIdSync(int? mediaId) {
-    return deleteByIndexSync(r'mediaId', [mediaId]);
+  bool deleteByMediaIdMediaTypeSync(int? mediaId, HistoryMediaType? mediaType) {
+    return deleteByIndexSync(r'mediaId_mediaType', [mediaId, mediaType]);
   }
 
-  Future<List<LocalHistoryItem?>> getAllByMediaId(List<int?> mediaIdValues) {
-    final values = mediaIdValues.map((e) => [e]).toList();
-    return getAllByIndex(r'mediaId', values);
+  Future<List<LocalHistoryItem?>> getAllByMediaIdMediaType(
+    List<int?> mediaIdValues,
+    List<HistoryMediaType?> mediaTypeValues,
+  ) {
+    final len = mediaIdValues.length;
+    assert(
+      mediaTypeValues.length == len,
+      'All index values must have the same length',
+    );
+    final values = <List<dynamic>>[];
+    for (var i = 0; i < len; i++) {
+      values.add([mediaIdValues[i], mediaTypeValues[i]]);
+    }
+
+    return getAllByIndex(r'mediaId_mediaType', values);
   }
 
-  List<LocalHistoryItem?> getAllByMediaIdSync(List<int?> mediaIdValues) {
-    final values = mediaIdValues.map((e) => [e]).toList();
-    return getAllByIndexSync(r'mediaId', values);
+  List<LocalHistoryItem?> getAllByMediaIdMediaTypeSync(
+    List<int?> mediaIdValues,
+    List<HistoryMediaType?> mediaTypeValues,
+  ) {
+    final len = mediaIdValues.length;
+    assert(
+      mediaTypeValues.length == len,
+      'All index values must have the same length',
+    );
+    final values = <List<dynamic>>[];
+    for (var i = 0; i < len; i++) {
+      values.add([mediaIdValues[i], mediaTypeValues[i]]);
+    }
+
+    return getAllByIndexSync(r'mediaId_mediaType', values);
   }
 
-  Future<int> deleteAllByMediaId(List<int?> mediaIdValues) {
-    final values = mediaIdValues.map((e) => [e]).toList();
-    return deleteAllByIndex(r'mediaId', values);
+  Future<int> deleteAllByMediaIdMediaType(
+    List<int?> mediaIdValues,
+    List<HistoryMediaType?> mediaTypeValues,
+  ) {
+    final len = mediaIdValues.length;
+    assert(
+      mediaTypeValues.length == len,
+      'All index values must have the same length',
+    );
+    final values = <List<dynamic>>[];
+    for (var i = 0; i < len; i++) {
+      values.add([mediaIdValues[i], mediaTypeValues[i]]);
+    }
+
+    return deleteAllByIndex(r'mediaId_mediaType', values);
   }
 
-  int deleteAllByMediaIdSync(List<int?> mediaIdValues) {
-    final values = mediaIdValues.map((e) => [e]).toList();
-    return deleteAllByIndexSync(r'mediaId', values);
+  int deleteAllByMediaIdMediaTypeSync(
+    List<int?> mediaIdValues,
+    List<HistoryMediaType?> mediaTypeValues,
+  ) {
+    final len = mediaIdValues.length;
+    assert(
+      mediaTypeValues.length == len,
+      'All index values must have the same length',
+    );
+    final values = <List<dynamic>>[];
+    for (var i = 0; i < len; i++) {
+      values.add([mediaIdValues[i], mediaTypeValues[i]]);
+    }
+
+    return deleteAllByIndexSync(r'mediaId_mediaType', values);
   }
 
-  Future<Id> putByMediaId(LocalHistoryItem object) {
-    return putByIndex(r'mediaId', object);
+  Future<Id> putByMediaIdMediaType(LocalHistoryItem object) {
+    return putByIndex(r'mediaId_mediaType', object);
   }
 
-  Id putByMediaIdSync(LocalHistoryItem object, {bool saveLinks = true}) {
-    return putByIndexSync(r'mediaId', object, saveLinks: saveLinks);
+  Id putByMediaIdMediaTypeSync(
+    LocalHistoryItem object, {
+    bool saveLinks = true,
+  }) {
+    return putByIndexSync(r'mediaId_mediaType', object, saveLinks: saveLinks);
   }
 
-  Future<List<Id>> putAllByMediaId(List<LocalHistoryItem> objects) {
-    return putAllByIndex(r'mediaId', objects);
+  Future<List<Id>> putAllByMediaIdMediaType(List<LocalHistoryItem> objects) {
+    return putAllByIndex(r'mediaId_mediaType', objects);
   }
 
-  List<Id> putAllByMediaIdSync(
+  List<Id> putAllByMediaIdMediaTypeSync(
     List<LocalHistoryItem> objects, {
     bool saveLinks = true,
   }) {
-    return putAllByIndexSync(r'mediaId', objects, saveLinks: saveLinks);
+    return putAllByIndexSync(
+      r'mediaId_mediaType',
+      objects,
+      saveLinks: saveLinks,
+    );
   }
 }
 
@@ -469,10 +538,11 @@ extension LocalHistoryItemQueryWhereSort
     });
   }
 
-  QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhere> anyMediaId() {
+  QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhere>
+  anyMediaIdMediaType() {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'mediaId'),
+        const IndexWhereClause.any(indexName: r'mediaId_mediaType'),
       );
     });
   }
@@ -548,20 +618,23 @@ extension LocalHistoryItemQueryWhere
   }
 
   QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
-  mediaIdIsNull() {
+  mediaIdIsNullAnyMediaType() {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
-        IndexWhereClause.equalTo(indexName: r'mediaId', value: [null]),
+        IndexWhereClause.equalTo(
+          indexName: r'mediaId_mediaType',
+          value: [null],
+        ),
       );
     });
   }
 
   QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
-  mediaIdIsNotNull() {
+  mediaIdIsNotNullAnyMediaType() {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IndexWhereClause.between(
-          indexName: r'mediaId',
+          indexName: r'mediaId_mediaType',
           lower: [null],
           includeLower: false,
           upper: [],
@@ -571,22 +644,25 @@ extension LocalHistoryItemQueryWhere
   }
 
   QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
-  mediaIdEqualTo(int? mediaId) {
+  mediaIdEqualToAnyMediaType(int? mediaId) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
-        IndexWhereClause.equalTo(indexName: r'mediaId', value: [mediaId]),
+        IndexWhereClause.equalTo(
+          indexName: r'mediaId_mediaType',
+          value: [mediaId],
+        ),
       );
     });
   }
 
   QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
-  mediaIdNotEqualTo(int? mediaId) {
+  mediaIdNotEqualToAnyMediaType(int? mediaId) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
             .addWhereClause(
               IndexWhereClause.between(
-                indexName: r'mediaId',
+                indexName: r'mediaId_mediaType',
                 lower: [],
                 upper: [mediaId],
                 includeUpper: false,
@@ -594,7 +670,7 @@ extension LocalHistoryItemQueryWhere
             )
             .addWhereClause(
               IndexWhereClause.between(
-                indexName: r'mediaId',
+                indexName: r'mediaId_mediaType',
                 lower: [mediaId],
                 includeLower: false,
                 upper: [],
@@ -604,7 +680,7 @@ extension LocalHistoryItemQueryWhere
         return query
             .addWhereClause(
               IndexWhereClause.between(
-                indexName: r'mediaId',
+                indexName: r'mediaId_mediaType',
                 lower: [mediaId],
                 includeLower: false,
                 upper: [],
@@ -612,7 +688,7 @@ extension LocalHistoryItemQueryWhere
             )
             .addWhereClause(
               IndexWhereClause.between(
-                indexName: r'mediaId',
+                indexName: r'mediaId_mediaType',
                 lower: [],
                 upper: [mediaId],
                 includeUpper: false,
@@ -623,11 +699,11 @@ extension LocalHistoryItemQueryWhere
   }
 
   QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
-  mediaIdGreaterThan(int? mediaId, {bool include = false}) {
+  mediaIdGreaterThanAnyMediaType(int? mediaId, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IndexWhereClause.between(
-          indexName: r'mediaId',
+          indexName: r'mediaId_mediaType',
           lower: [mediaId],
           includeLower: include,
           upper: [],
@@ -637,11 +713,11 @@ extension LocalHistoryItemQueryWhere
   }
 
   QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
-  mediaIdLessThan(int? mediaId, {bool include = false}) {
+  mediaIdLessThanAnyMediaType(int? mediaId, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IndexWhereClause.between(
-          indexName: r'mediaId',
+          indexName: r'mediaId_mediaType',
           lower: [],
           upper: [mediaId],
           includeUpper: include,
@@ -651,7 +727,7 @@ extension LocalHistoryItemQueryWhere
   }
 
   QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
-  mediaIdBetween(
+  mediaIdBetweenAnyMediaType(
     int? lowerMediaId,
     int? upperMediaId, {
     bool includeLower = true,
@@ -660,10 +736,148 @@ extension LocalHistoryItemQueryWhere
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IndexWhereClause.between(
-          indexName: r'mediaId',
+          indexName: r'mediaId_mediaType',
           lower: [lowerMediaId],
           includeLower: includeLower,
           upper: [upperMediaId],
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
+  mediaIdEqualToMediaTypeIsNull(int? mediaId) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(
+          indexName: r'mediaId_mediaType',
+          value: [mediaId, null],
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
+  mediaIdEqualToMediaTypeIsNotNull(int? mediaId) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'mediaId_mediaType',
+          lower: [mediaId, null],
+          includeLower: false,
+          upper: [mediaId],
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
+  mediaIdMediaTypeEqualTo(int? mediaId, HistoryMediaType? mediaType) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(
+          indexName: r'mediaId_mediaType',
+          value: [mediaId, mediaType],
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
+  mediaIdEqualToMediaTypeNotEqualTo(int? mediaId, HistoryMediaType? mediaType) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'mediaId_mediaType',
+                lower: [mediaId],
+                upper: [mediaId, mediaType],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'mediaId_mediaType',
+                lower: [mediaId, mediaType],
+                includeLower: false,
+                upper: [mediaId],
+              ),
+            );
+      } else {
+        return query
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'mediaId_mediaType',
+                lower: [mediaId, mediaType],
+                includeLower: false,
+                upper: [mediaId],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'mediaId_mediaType',
+                lower: [mediaId],
+                upper: [mediaId, mediaType],
+                includeUpper: false,
+              ),
+            );
+      }
+    });
+  }
+
+  QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
+  mediaIdEqualToMediaTypeGreaterThan(
+    int? mediaId,
+    HistoryMediaType? mediaType, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'mediaId_mediaType',
+          lower: [mediaId, mediaType],
+          includeLower: include,
+          upper: [mediaId],
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
+  mediaIdEqualToMediaTypeLessThan(
+    int? mediaId,
+    HistoryMediaType? mediaType, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'mediaId_mediaType',
+          lower: [mediaId],
+          upper: [mediaId, mediaType],
+          includeUpper: include,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LocalHistoryItem, LocalHistoryItem, QAfterWhereClause>
+  mediaIdEqualToMediaTypeBetween(
+    int? mediaId,
+    HistoryMediaType? lowerMediaType,
+    HistoryMediaType? upperMediaType, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'mediaId_mediaType',
+          lower: [mediaId, lowerMediaType],
+          includeLower: includeLower,
+          upper: [mediaId, upperMediaType],
           includeUpper: includeUpper,
         ),
       );

@@ -6,7 +6,7 @@ part 'local_history_item.g.dart';
 @collection
 class LocalHistoryItem {
   Id id = Isar.autoIncrement;
-  @Index(unique: true)
+  @Index(unique: true, composite: [CompositeIndex('mediaType')])
   int? mediaId;
   String? link;
   String? title;

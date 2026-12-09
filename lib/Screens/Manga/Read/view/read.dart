@@ -1,5 +1,6 @@
 import 'dart:developer';
 import 'dart:io';
+import 'package:azyx/Controllers/discord/discord_rpc.dart';
 import 'package:azyx/Controllers/services/service_handler.dart';
 import 'package:azyx/Controllers/source/source_controller.dart';
 import 'package:azyx/Database/isar_models/episode_class.dart';
@@ -167,6 +168,17 @@ class _ReadPageState extends State<ReadPage> {
       hasPreviousChapter.value = index < widget.chapterList.length - 1;
       hasNextChapter.value = index > 0;
       localHistoryEntry();
+      if (Get.isRegistered<DiscordRPCController>()) {
+        DiscordRPCController.instance.updateMangaPresence(
+          title: widget.mangaTitle,
+          poster: widget.mangaImage,
+          mediaId: widget.mediaId,
+          chapterNumber: currentChapter.number?.toString() ?? '${index + 1}',
+          chapterTitle: currentChapter.title,
+          currentPage: 1,
+          totalPages: pages.length,
+        );
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && generation == _loadGeneration) {
           if (_isFirstLoad) {

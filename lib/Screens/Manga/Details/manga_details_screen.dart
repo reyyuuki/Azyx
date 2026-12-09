@@ -1,5 +1,6 @@
 import 'dart:developer';
 import 'package:azyx/Controllers/anilist_add_to_list_controller.dart';
+import 'package:azyx/Controllers/discord/discord_rpc.dart';
 import 'package:azyx/Controllers/services/models/base_service.dart';
 import 'package:azyx/Controllers/services/service_handler.dart';
 import 'package:azyx/Controllers/source/source_controller.dart';
@@ -114,15 +115,16 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
   }
 
   void convertData() {
-    if (widget.isOffline) {
-      anilistAddToListController.findManga(widget.allData!.mediaData!);
-      image.value = widget.allData!.mediaData!.image!;
-      title.value = widget.allData!.mediaData!.title!;
-      id.value = widget.allData!.mediaData!.id!;
-      chaptersList.value = widget.allData!.chaptersList!;
-      mangaTitle.value = widget.allData!.animeTitle ?? '';
-      mediaData.value = widget.allData!.mediaData!;
-      coverImage.value = widget.allData?.mediaData?.coverImage ?? image.value;
+    if (widget.isOffline && widget.allData?.mediaData != null) {
+      final offlineMedia = widget.allData!.mediaData!;
+      anilistAddToListController.findManga(offlineMedia);
+      image.value = offlineMedia.image ?? '';
+      title.value = offlineMedia.title ?? offlineMedia.titleRomaji ?? '';
+      id.value = offlineMedia.id ?? '';
+      chaptersList.value = widget.allData?.chaptersList ?? [];
+      mangaTitle.value = widget.allData?.animeTitle ?? '';
+      mediaData.value = offlineMedia;
+      coverImage.value = offlineMedia.coverImage ?? image.value;
       totalChapters.value = chaptersList.length.toString();
       isLoading.value = false;
     } else {
@@ -145,6 +147,12 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
         coverImage: image.value,
       );
       Utils.log('idd: ${id.value}');
+      if (Get.isRegistered<DiscordRPCController>()) {
+        DiscordRPCController.instance.updateMediaPresence(
+          media: mediaData.value,
+          isManga: true,
+        );
+      }
       loadData();
     }
   }
@@ -282,6 +290,9 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
     sourceController.cancelInProgress('manga_search');
     sourceController.cancelInProgress('manga_detail');
     SourceMapper.cancelMapping();
+    if (Get.isRegistered<DiscordRPCController>()) {
+      DiscordRPCController.instance.updateBrowsingPresence();
+    }
     super.dispose();
   }
 
@@ -333,14 +344,10 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
           backgroundColor: theme.colorScheme.surface,
           body: Stack(
             children: [
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
+              Positioned.fill(
                 child: HeroBackdrop(
                   bannerUrl: media.bannerImage,
                   coverUrl: media.coverImage ?? media.image,
-                  height: 540,
                 ),
               ),
               if (loading && !hasInitialData)
@@ -396,9 +403,9 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
                             maxWidth: AzTokens.contentMaxWidth,
                           ),
                           padding: EdgeInsets.fromLTRB(
-                            isDesktop ? AzTokens.horizontalPadding : 18.0,
+                            AzTokens.pageHorizontalPadding(context),
                             isDesktop ? 32.0 : 24.0,
-                            isDesktop ? AzTokens.horizontalPadding : 18.0,
+                            AzTokens.pageHorizontalPadding(context),
                             24.0,
                           ),
                           child: AnimatedSwitcher(
@@ -482,93 +489,109 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
                                 ),
                               ),
                               _ => KeyedSubtree(
-                                key: const ValueKey('ov'),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (isDesktop)
-                                      Row(
+                                key: ValueKey(loading ? 'ov_loading' : 'ov'),
+                                child: loading
+                                    ? DetailsOverviewSkeleton(
+                                        isDesktop: isDesktop,
+                                      )
+                                    : Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Expanded(
-                                            flex: 6,
-                                            child: SynopsisBlock(
+                                          if (isDesktop)
+                                            Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Expanded(
+                                                  flex: 6,
+                                                  child: SynopsisBlock(
+                                                    media: media,
+                                                    isLoading: loading,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 28),
+                                                Expanded(
+                                                  flex: 4,
+                                                  child: FactsCard(
+                                                    media: media,
+                                                  ),
+                                                ),
+                                              ],
+                                            )
+                                          else ...[
+                                            SynopsisBlock(
                                               media: media,
                                               isLoading: loading,
                                             ),
+                                            const SizedBox(height: 28.0),
+                                            FactsCard(media: media),
+                                          ],
+                                          const SizedBox(
+                                            height: AzTokens.sectionGap,
                                           ),
-                                          const SizedBox(width: 28),
-                                          Expanded(
-                                            flex: 4,
-                                            child: FactsCard(media: media),
+                                          CommunityCharts(
+                                            media: media,
+                                            showHeading: false,
+                                            showComments: false,
                                           ),
+                                          if (media.tagsList != null &&
+                                              media.tagsList!.isNotEmpty) ...[
+                                            const SizedBox(
+                                              height: AzTokens.sectionGap,
+                                            ),
+                                            TagsSection(
+                                              tags: media.tagsList!,
+                                              isManga: true,
+                                              onMuteTag: (tagName) =>
+                                                  azyxSnackBar(
+                                                    'Muted "$tagName"',
+                                                  ),
+                                            ),
+                                          ],
+                                          const SizedBox(
+                                            height: AzTokens.sectionGap,
+                                          ),
+                                          CharacterGrid(
+                                            characters: media.characters,
+                                          ),
+                                          if (hasRelationsOrRecs) ...[
+                                            const SizedBox(
+                                              height: AzTokens.sectionGap,
+                                            ),
+                                            if (relations.isNotEmpty)
+                                              _MangaPosterRowWrapper(
+                                                title: 'Related',
+                                                items: relations,
+                                                onItemTapped: _navigateToManga,
+                                              ),
+                                            if (recommendations.isNotEmpty)
+                                              _MangaPosterRowWrapper(
+                                                title: 'Fans also liked',
+                                                isSubheading: true,
+                                                items: recommendations,
+                                                onItemTapped: _navigateToManga,
+                                              ),
+                                          ],
+                                          if (media.siteUrl != null &&
+                                              media.siteUrl!.isNotEmpty) ...[
+                                            const SizedBox(height: 24),
+                                            AzChip(
+                                              label: 'View on AniList',
+                                              icon: Icons.open_in_new_rounded,
+                                              onTap: () {
+                                                launchUrlString(
+                                                  media.siteUrl!,
+                                                  mode: LaunchMode
+                                                      .externalApplication,
+                                                );
+                                              },
+                                            ),
+                                          ],
+                                          if (!isDesktop)
+                                            const SizedBox(height: 96),
                                         ],
-                                      )
-                                    else ...[
-                                      SynopsisBlock(
-                                        media: media,
-                                        isLoading: loading,
                                       ),
-                                      const SizedBox(height: 28.0),
-                                      FactsCard(media: media),
-                                    ],
-                                    const SizedBox(height: AzTokens.sectionGap),
-                                    CommunityCharts(
-                                      media: media,
-                                      showHeading: false,
-                                      showComments: false,
-                                    ),
-                                    if (media.tagsList != null &&
-                                        media.tagsList!.isNotEmpty) ...[
-                                      const SizedBox(
-                                        height: AzTokens.sectionGap,
-                                      ),
-                                      TagsSection(
-                                        tags: media.tagsList!,
-                                        isManga: true,
-                                        onMuteTag: (tagName) =>
-                                            azyxSnackBar('Muted "$tagName"'),
-                                      ),
-                                    ],
-                                    const SizedBox(height: AzTokens.sectionGap),
-                                    CharacterGrid(characters: media.characters),
-                                    if (hasRelationsOrRecs) ...[
-                                      const SizedBox(
-                                        height: AzTokens.sectionGap,
-                                      ),
-                                      if (relations.isNotEmpty)
-                                        _MangaPosterRowWrapper(
-                                          title: 'Related',
-                                          items: relations,
-                                          onItemTapped: _navigateToManga,
-                                        ),
-                                      if (recommendations.isNotEmpty)
-                                        _MangaPosterRowWrapper(
-                                          title: 'Fans also liked',
-                                          isSubheading: true,
-                                          items: recommendations,
-                                          onItemTapped: _navigateToManga,
-                                        ),
-                                    ],
-                                    if (media.siteUrl != null &&
-                                        media.siteUrl!.isNotEmpty) ...[
-                                      const SizedBox(height: 24),
-                                      AzChip(
-                                        label: 'View on AniList',
-                                        icon: Icons.open_in_new_rounded,
-                                        onTap: () {
-                                          launchUrlString(
-                                            media.siteUrl!,
-                                            mode:
-                                                LaunchMode.externalApplication,
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                    if (!isDesktop) const SizedBox(height: 96),
-                                  ],
-                                ),
                               ),
                             },
                           ),
@@ -590,11 +613,7 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
                         offset: visible ? Offset.zero : const Offset(0, -1.2),
                         duration: const Duration(milliseconds: 240),
                         curve: Curves.easeOutCubic,
-                        child: AnimatedOpacity(
-                          opacity: visible ? 1.0 : 0.0,
-                          duration: const Duration(milliseconds: 200),
-                          child: child,
-                        ),
+                        child: child,
                       ),
                     );
                   },
@@ -605,7 +624,10 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
                   ),
                 ),
               ),
-              if (!isDesktop && !loading && !hasError)
+              if (!isDesktop &&
+                  !loading &&
+                  !hasError &&
+                  _activeTab.value != 'cm')
                 Positioned(
                   left: 0,
                   right: 0,
@@ -673,9 +695,7 @@ class _MangaSectionTabs extends StatelessWidget {
       ];
 
       final currentTab = activeTab.value;
-      final hPad = MediaQuery.of(context).size.width < 600
-          ? 16.0
-          : AzTokens.horizontalPadding;
+      final hPad = AzTokens.pageHorizontalPadding(context);
 
       return Container(
         height: 48,

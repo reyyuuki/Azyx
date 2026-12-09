@@ -30,69 +30,99 @@ const AnilistMediaDataSchema = Schema(
       name: r'description',
       type: IsarType.string,
     ),
-    r'episodes': PropertySchema(id: 3, name: r'episodes', type: IsarType.long),
+    r'duration': PropertySchema(id: 3, name: r'duration', type: IsarType.long),
+    r'endDate': PropertySchema(id: 4, name: r'endDate', type: IsarType.string),
+    r'episodes': PropertySchema(id: 5, name: r'episodes', type: IsarType.long),
+    r'format': PropertySchema(id: 6, name: r'format', type: IsarType.string),
     r'genres': PropertySchema(
-      id: 4,
+      id: 7,
       name: r'genres',
       type: IsarType.stringList,
     ),
-    r'id': PropertySchema(id: 5, name: r'id', type: IsarType.string),
-    r'image': PropertySchema(id: 6, name: r'image', type: IsarType.string),
+    r'id': PropertySchema(id: 8, name: r'id', type: IsarType.string),
+    r'image': PropertySchema(id: 9, name: r'image', type: IsarType.string),
     r'mediaType': PropertySchema(
-      id: 7,
+      id: 10,
       name: r'mediaType',
       type: IsarType.int,
       enumMap: _AnilistMediaDatamediaTypeEnumValueMap,
     ),
+    r'pictures': PropertySchema(
+      id: 11,
+      name: r'pictures',
+      type: IsarType.stringList,
+    ),
     r'popularity': PropertySchema(
-      id: 8,
+      id: 12,
       name: r'popularity',
       type: IsarType.long,
     ),
-    r'rating': PropertySchema(id: 9, name: r'rating', type: IsarType.string),
+    r'rating': PropertySchema(id: 13, name: r'rating', type: IsarType.string),
     r'recommendations': PropertySchema(
-      id: 10,
+      id: 14,
       name: r'recommendations',
       type: IsarType.objectList,
 
       target: r'AnilistMediaData',
     ),
     r'relations': PropertySchema(
-      id: 11,
+      id: 15,
       name: r'relations',
       type: IsarType.objectList,
 
       target: r'AnilistMediaData',
     ),
+    r'season': PropertySchema(id: 16, name: r'season', type: IsarType.string),
     r'servicesType': PropertySchema(
-      id: 12,
+      id: 17,
       name: r'servicesType',
       type: IsarType.int,
       enumMap: _AnilistMediaDataservicesTypeEnumValueMap,
     ),
-    r'status': PropertySchema(id: 13, name: r'status', type: IsarType.string),
+    r'source': PropertySchema(id: 18, name: r'source', type: IsarType.string),
+    r'startDate': PropertySchema(
+      id: 19,
+      name: r'startDate',
+      type: IsarType.string,
+    ),
+    r'status': PropertySchema(id: 20, name: r'status', type: IsarType.string),
+    r'studios': PropertySchema(
+      id: 21,
+      name: r'studios',
+      type: IsarType.stringList,
+    ),
     r'synonyms': PropertySchema(
-      id: 14,
+      id: 22,
       name: r'synonyms',
       type: IsarType.stringList,
     ),
     r'timeUntilAiring': PropertySchema(
-      id: 15,
+      id: 23,
       name: r'timeUntilAiring',
       type: IsarType.long,
     ),
-    r'title': PropertySchema(id: 16, name: r'title', type: IsarType.string),
+    r'title': PropertySchema(id: 24, name: r'title', type: IsarType.string),
     r'titleNative': PropertySchema(
-      id: 17,
+      id: 25,
       name: r'titleNative',
       type: IsarType.string,
     ),
     r'titleRomaji': PropertySchema(
-      id: 18,
+      id: 26,
       name: r'titleRomaji',
       type: IsarType.string,
     ),
-    r'type': PropertySchema(id: 19, name: r'type', type: IsarType.string),
+    r'trailerThumbnail': PropertySchema(
+      id: 27,
+      name: r'trailerThumbnail',
+      type: IsarType.string,
+    ),
+    r'trailerUrl': PropertySchema(
+      id: 28,
+      name: r'trailerUrl',
+      type: IsarType.string,
+    ),
+    r'type': PropertySchema(id: 29, name: r'type', type: IsarType.string),
   },
 
   estimateSize: _anilistMediaDataEstimateSize,
@@ -137,6 +167,18 @@ int _anilistMediaDataEstimateSize(
     }
   }
   {
+    final value = object.endDate;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.format;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
     final list = object.genres;
     if (list != null) {
       bytesCount += 3 + list.length * 3;
@@ -158,6 +200,18 @@ int _anilistMediaDataEstimateSize(
     final value = object.image;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final list = object.pictures;
+    if (list != null) {
+      bytesCount += 3 + list.length * 3;
+      {
+        for (var i = 0; i < list.length; i++) {
+          final value = list[i];
+          bytesCount += value.length * 3;
+        }
+      }
     }
   }
   {
@@ -201,9 +255,39 @@ int _anilistMediaDataEstimateSize(
     }
   }
   {
+    final value = object.season;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.source;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.startDate;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
     final value = object.status;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final list = object.studios;
+    if (list != null) {
+      bytesCount += 3 + list.length * 3;
+      {
+        for (var i = 0; i < list.length; i++) {
+          final value = list[i];
+          bytesCount += value.length * 3;
+        }
+      }
     }
   }
   {
@@ -237,6 +321,18 @@ int _anilistMediaDataEstimateSize(
     }
   }
   {
+    final value = object.trailerThumbnail;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.trailerUrl;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
     final value = object.type;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
@@ -259,33 +355,43 @@ void _anilistMediaDataSerialize(
   );
   writer.writeString(offsets[1], object.coverImage);
   writer.writeString(offsets[2], object.description);
-  writer.writeLong(offsets[3], object.episodes);
-  writer.writeStringList(offsets[4], object.genres);
-  writer.writeString(offsets[5], object.id);
-  writer.writeString(offsets[6], object.image);
-  writer.writeInt(offsets[7], object.mediaType?.index);
-  writer.writeLong(offsets[8], object.popularity);
-  writer.writeString(offsets[9], object.rating);
+  writer.writeLong(offsets[3], object.duration);
+  writer.writeString(offsets[4], object.endDate);
+  writer.writeLong(offsets[5], object.episodes);
+  writer.writeString(offsets[6], object.format);
+  writer.writeStringList(offsets[7], object.genres);
+  writer.writeString(offsets[8], object.id);
+  writer.writeString(offsets[9], object.image);
+  writer.writeInt(offsets[10], object.mediaType?.index);
+  writer.writeStringList(offsets[11], object.pictures);
+  writer.writeLong(offsets[12], object.popularity);
+  writer.writeString(offsets[13], object.rating);
   writer.writeObjectList<AnilistMediaData>(
-    offsets[10],
+    offsets[14],
     allOffsets,
     AnilistMediaDataSchema.serialize,
     object.recommendations,
   );
   writer.writeObjectList<AnilistMediaData>(
-    offsets[11],
+    offsets[15],
     allOffsets,
     AnilistMediaDataSchema.serialize,
     object.relations,
   );
-  writer.writeInt(offsets[12], object.servicesType?.index);
-  writer.writeString(offsets[13], object.status);
-  writer.writeStringList(offsets[14], object.synonyms);
-  writer.writeLong(offsets[15], object.timeUntilAiring);
-  writer.writeString(offsets[16], object.title);
-  writer.writeString(offsets[17], object.titleNative);
-  writer.writeString(offsets[18], object.titleRomaji);
-  writer.writeString(offsets[19], object.type);
+  writer.writeString(offsets[16], object.season);
+  writer.writeInt(offsets[17], object.servicesType?.index);
+  writer.writeString(offsets[18], object.source);
+  writer.writeString(offsets[19], object.startDate);
+  writer.writeString(offsets[20], object.status);
+  writer.writeStringList(offsets[21], object.studios);
+  writer.writeStringList(offsets[22], object.synonyms);
+  writer.writeLong(offsets[23], object.timeUntilAiring);
+  writer.writeString(offsets[24], object.title);
+  writer.writeString(offsets[25], object.titleNative);
+  writer.writeString(offsets[26], object.titleRomaji);
+  writer.writeString(offsets[27], object.trailerThumbnail);
+  writer.writeString(offsets[28], object.trailerUrl);
+  writer.writeString(offsets[29], object.type);
 }
 
 AnilistMediaData _anilistMediaDataDeserialize(
@@ -303,39 +409,48 @@ AnilistMediaData _anilistMediaDataDeserialize(
     ),
     coverImage: reader.readStringOrNull(offsets[1]),
     description: reader.readStringOrNull(offsets[2]),
-    episodes: reader.readLongOrNull(offsets[3]),
-    genres: reader.readStringList(offsets[4]),
-    id: reader.readStringOrNull(offsets[5]),
-    image: reader.readStringOrNull(offsets[6]),
+    duration: reader.readLongOrNull(offsets[3]),
+    endDate: reader.readStringOrNull(offsets[4]),
+    episodes: reader.readLongOrNull(offsets[5]),
+    genres: reader.readStringList(offsets[7]),
+    id: reader.readStringOrNull(offsets[8]),
+    image: reader.readStringOrNull(offsets[9]),
     mediaType:
         _AnilistMediaDatamediaTypeValueEnumMap[reader.readIntOrNull(
-          offsets[7],
+          offsets[10],
         )],
-    popularity: reader.readLongOrNull(offsets[8]),
-    rating: reader.readStringOrNull(offsets[9]),
+    pictures: reader.readStringList(offsets[11]),
+    popularity: reader.readLongOrNull(offsets[12]),
+    rating: reader.readStringOrNull(offsets[13]),
     recommendations: reader.readObjectList<AnilistMediaData>(
-      offsets[10],
+      offsets[14],
       AnilistMediaDataSchema.deserialize,
       allOffsets,
       AnilistMediaData(),
     ),
     relations: reader.readObjectList<AnilistMediaData>(
-      offsets[11],
+      offsets[15],
       AnilistMediaDataSchema.deserialize,
       allOffsets,
       AnilistMediaData(),
     ),
+    season: reader.readStringOrNull(offsets[16]),
     servicesType:
         _AnilistMediaDataservicesTypeValueEnumMap[reader.readIntOrNull(
-          offsets[12],
+          offsets[17],
         )],
-    status: reader.readStringOrNull(offsets[13]),
-    synonyms: reader.readStringList(offsets[14]),
-    timeUntilAiring: reader.readLongOrNull(offsets[15]),
-    title: reader.readStringOrNull(offsets[16]),
-    titleNative: reader.readStringOrNull(offsets[17]),
-    titleRomaji: reader.readStringOrNull(offsets[18]),
-    type: reader.readStringOrNull(offsets[19]),
+    source: reader.readStringOrNull(offsets[18]),
+    startDate: reader.readStringOrNull(offsets[19]),
+    status: reader.readStringOrNull(offsets[20]),
+    studios: reader.readStringList(offsets[21]),
+    synonyms: reader.readStringList(offsets[22]),
+    timeUntilAiring: reader.readLongOrNull(offsets[23]),
+    title: reader.readStringOrNull(offsets[24]),
+    titleNative: reader.readStringOrNull(offsets[25]),
+    titleRomaji: reader.readStringOrNull(offsets[26]),
+    trailerThumbnail: reader.readStringOrNull(offsets[27]),
+    trailerUrl: reader.readStringOrNull(offsets[28]),
+    type: reader.readStringOrNull(offsets[29]),
   );
   return object;
 }
@@ -362,29 +477,29 @@ P _anilistMediaDataDeserializeProp<P>(
     case 3:
       return (reader.readLongOrNull(offset)) as P;
     case 4:
-      return (reader.readStringList(offset)) as P;
-    case 5:
       return (reader.readStringOrNull(offset)) as P;
+    case 5:
+      return (reader.readLongOrNull(offset)) as P;
     case 6:
       return (reader.readStringOrNull(offset)) as P;
     case 7:
+      return (reader.readStringList(offset)) as P;
+    case 8:
+      return (reader.readStringOrNull(offset)) as P;
+    case 9:
+      return (reader.readStringOrNull(offset)) as P;
+    case 10:
       return (_AnilistMediaDatamediaTypeValueEnumMap[reader.readIntOrNull(
             offset,
           )])
           as P;
-    case 8:
-      return (reader.readLongOrNull(offset)) as P;
-    case 9:
-      return (reader.readStringOrNull(offset)) as P;
-    case 10:
-      return (reader.readObjectList<AnilistMediaData>(
-            offset,
-            AnilistMediaDataSchema.deserialize,
-            allOffsets,
-            AnilistMediaData(),
-          ))
-          as P;
     case 11:
+      return (reader.readStringList(offset)) as P;
+    case 12:
+      return (reader.readLongOrNull(offset)) as P;
+    case 13:
+      return (reader.readStringOrNull(offset)) as P;
+    case 14:
       return (reader.readObjectList<AnilistMediaData>(
             offset,
             AnilistMediaDataSchema.deserialize,
@@ -392,24 +507,44 @@ P _anilistMediaDataDeserializeProp<P>(
             AnilistMediaData(),
           ))
           as P;
-    case 12:
+    case 15:
+      return (reader.readObjectList<AnilistMediaData>(
+            offset,
+            AnilistMediaDataSchema.deserialize,
+            allOffsets,
+            AnilistMediaData(),
+          ))
+          as P;
+    case 16:
+      return (reader.readStringOrNull(offset)) as P;
+    case 17:
       return (_AnilistMediaDataservicesTypeValueEnumMap[reader.readIntOrNull(
             offset,
           )])
           as P;
-    case 13:
-      return (reader.readStringOrNull(offset)) as P;
-    case 14:
-      return (reader.readStringList(offset)) as P;
-    case 15:
-      return (reader.readLongOrNull(offset)) as P;
-    case 16:
-      return (reader.readStringOrNull(offset)) as P;
-    case 17:
-      return (reader.readStringOrNull(offset)) as P;
     case 18:
       return (reader.readStringOrNull(offset)) as P;
     case 19:
+      return (reader.readStringOrNull(offset)) as P;
+    case 20:
+      return (reader.readStringOrNull(offset)) as P;
+    case 21:
+      return (reader.readStringList(offset)) as P;
+    case 22:
+      return (reader.readStringList(offset)) as P;
+    case 23:
+      return (reader.readLongOrNull(offset)) as P;
+    case 24:
+      return (reader.readStringOrNull(offset)) as P;
+    case 25:
+      return (reader.readStringOrNull(offset)) as P;
+    case 26:
+      return (reader.readStringOrNull(offset)) as P;
+    case 27:
+      return (reader.readStringOrNull(offset)) as P;
+    case 28:
+      return (reader.readStringOrNull(offset)) as P;
+    case 29:
       return (reader.readStringOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -829,6 +964,238 @@ extension AnilistMediaDataQueryFilter
   }
 
   QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  durationIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'duration'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  durationIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'duration'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  durationEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'duration', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  durationGreaterThan(int? value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'duration',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  durationLessThan(int? value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'duration',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  durationBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'duration',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'endDate'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'endDate'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'endDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'endDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'endDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'endDate',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'endDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'endDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'endDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'endDate',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'endDate', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  endDateIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'endDate', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
   episodesIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -897,6 +1264,165 @@ extension AnilistMediaDataQueryFilter
           upper: upper,
           includeUpper: includeUpper,
         ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'format'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'format'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'format',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'format',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'format',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'format',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'format',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'format',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'format',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'format',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'format', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  formatIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'format', value: ''),
       );
     });
   }
@@ -1501,6 +2027,218 @@ extension AnilistMediaDataQueryFilter
   }
 
   QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'pictures'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'pictures'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesElementEqualTo(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'pictures',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesElementGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'pictures',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesElementLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'pictures',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesElementBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'pictures',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesElementStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'pictures',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesElementEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'pictures',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesElementContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'pictures',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesElementMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'pictures',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesElementIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'pictures', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesElementIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'pictures', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesLengthEqualTo(int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'pictures', length, true, length, true);
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'pictures', 0, true, 0, true);
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'pictures', 0, false, 999999, true);
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesLengthLessThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'pictures', 0, true, length, include);
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesLengthGreaterThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'pictures', length, include, 999999, true);
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  picturesLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'pictures',
+        lower,
+        includeLower,
+        upper,
+        includeUpper,
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
   popularityIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -1881,6 +2619,165 @@ extension AnilistMediaDataQueryFilter
   }
 
   QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'season'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'season'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'season',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'season',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'season',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'season',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'season',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'season',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'season',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'season',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'season', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  seasonIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'season', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
   servicesTypeIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -1949,6 +2846,324 @@ extension AnilistMediaDataQueryFilter
           upper: upper,
           includeUpper: includeUpper,
         ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'source'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'source'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'source',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'source',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'source',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'source',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'source',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'source',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'source',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'source',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'source', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  sourceIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'source', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'startDate'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'startDate'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'startDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'startDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'startDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'startDate',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'startDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'startDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'startDate',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'startDate',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'startDate', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  startDateIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'startDate', value: ''),
       );
     });
   }
@@ -2108,6 +3323,218 @@ extension AnilistMediaDataQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
         FilterCondition.greaterThan(property: r'status', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'studios'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'studios'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosElementEqualTo(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'studios',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosElementGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'studios',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosElementLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'studios',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosElementBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'studios',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosElementStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'studios',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosElementEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'studios',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosElementContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'studios',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosElementMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'studios',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosElementIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'studios', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosElementIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'studios', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosLengthEqualTo(int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'studios', length, true, length, true);
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'studios', 0, true, 0, true);
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'studios', 0, false, 999999, true);
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosLengthLessThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'studios', 0, true, length, include);
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosLengthGreaterThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'studios', length, include, 999999, true);
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  studiosLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'studios',
+        lower,
+        includeLower,
+        upper,
+        includeUpper,
       );
     });
   }
@@ -2870,6 +4297,324 @@ extension AnilistMediaDataQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
         FilterCondition.greaterThan(property: r'titleRomaji', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'trailerThumbnail'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'trailerThumbnail'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'trailerThumbnail',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'trailerThumbnail',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'trailerThumbnail',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'trailerThumbnail',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'trailerThumbnail',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'trailerThumbnail',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'trailerThumbnail',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'trailerThumbnail',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'trailerThumbnail', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerThumbnailIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'trailerThumbnail', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'trailerUrl'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'trailerUrl'),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'trailerUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'trailerUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'trailerUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'trailerUrl',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'trailerUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'trailerUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'trailerUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'trailerUrl',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'trailerUrl', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<AnilistMediaData, AnilistMediaData, QAfterFilterCondition>
+  trailerUrlIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'trailerUrl', value: ''),
       );
     });
   }

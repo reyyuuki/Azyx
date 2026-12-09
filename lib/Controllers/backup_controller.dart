@@ -182,6 +182,7 @@ class BackupController extends GetxController {
               final existing = isar.localHistoryItems
                   .filter()
                   .mediaIdEqualTo(item.mediaId)
+                  .mediaTypeEqualTo(item.mediaType)
                   .findFirstSync();
               if (existing == null) {
                 isar.localHistoryItems.putSync(item);
@@ -204,6 +205,7 @@ class BackupController extends GetxController {
               final existing = isar.categorys
                   .filter()
                   .nameEqualTo(cat.name)
+                  .isMangaEqualTo(cat.isManga)
                   .findFirstSync();
               if (existing == null) {
                 isar.categorys.putSync(cat);
@@ -222,13 +224,21 @@ class BackupController extends GetxController {
             isar.offlineItems.putAllSync(offlineList);
             offlineRestored = offlineList.length;
           } else {
+            final existingItems = isar.offlineItems.where().findAllSync();
             for (var off in offlineList) {
-              final existing = isar.offlineItems
-                  .filter()
-                  .numberEqualTo(off.number)
-                  .findFirstSync();
-              if (existing == null) {
+              final offMediaId = off.mediaData?.id;
+              final exists = existingItems.any((e) {
+                if (e.mediaType != off.mediaType) return false;
+                if (offMediaId != null && offMediaId.isNotEmpty) {
+                  return e.mediaData?.id == offMediaId;
+                }
+                return off.animeTitle != null &&
+                    off.animeTitle!.isNotEmpty &&
+                    e.animeTitle == off.animeTitle;
+              });
+              if (!exists) {
                 isar.offlineItems.putSync(off);
+                existingItems.add(off);
                 offlineRestored++;
               }
             }

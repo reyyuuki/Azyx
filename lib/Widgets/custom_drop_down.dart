@@ -99,10 +99,10 @@ class CustomSourceDropdown extends StatelessWidget {
         onTap: () => _showSourceBottomSheet(context),
         child: Container(
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainer.withValues(alpha: 0.72),
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.24),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.18),
+              color: colorScheme.outlineVariant.withValues(alpha: 0.20),
               width: 0.8,
             ),
           ),

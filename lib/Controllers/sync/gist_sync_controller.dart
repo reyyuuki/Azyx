@@ -357,14 +357,15 @@ class GistSyncController extends GetxController {
             final mId = int.tryParse(cleanIdStr);
             if (mId == null) return;
 
-            final existing = isar.localHistoryItems
-                .filter()
-                .mediaIdEqualTo(mId)
-                .findFirstSync();
             final isManga = entry.mediaType.toUpperCase() == 'MANGA';
             final hType = isManga
                 ? HistoryMediaType.manga
                 : HistoryMediaType.anime;
+            final existing = isar.localHistoryItems
+                .filter()
+                .mediaIdEqualTo(mId)
+                .mediaTypeEqualTo(hType)
+                .findFirstSync();
 
             final updatedItem = existing ?? LocalHistoryItem();
             updatedItem.mediaId = mId;

@@ -48,8 +48,9 @@ class LocalHistoryController extends GetxController {
     }
     isar.writeTxnSync(() {
       final existing = isar.localHistoryItems
-          .where()
+          .filter()
           .mediaIdEqualTo(data.mediaId)
+          .mediaTypeEqualTo(HistoryMediaType.anime)
           .findFirstSync();
       if (existing != null) {
         data.id = existing.id;
@@ -68,8 +69,9 @@ class LocalHistoryController extends GetxController {
   void removeFromWatchingHistory(int mediaId) {
     isar.writeTxnSync(() {
       final item = isar.localHistoryItems
-          .where()
+          .filter()
           .mediaIdEqualTo(mediaId)
+          .mediaTypeEqualTo(HistoryMediaType.anime)
           .findFirstSync();
       if (item != null) isar.localHistoryItems.deleteSync(item.id);
     });
@@ -83,8 +85,9 @@ class LocalHistoryController extends GetxController {
     }
     isar.writeTxnSync(() {
       final existing = isar.localHistoryItems
-          .where()
+          .filter()
           .mediaIdEqualTo(data.mediaId)
+          .mediaTypeEqualTo(HistoryMediaType.manga)
           .findFirstSync();
       if (existing != null) {
         data.id = existing.id;
@@ -103,8 +106,9 @@ class LocalHistoryController extends GetxController {
   void removeFromReadingHistory(int mediaId) {
     isar.writeTxnSync(() {
       final item = isar.localHistoryItems
-          .where()
+          .filter()
           .mediaIdEqualTo(mediaId)
+          .mediaTypeEqualTo(HistoryMediaType.manga)
           .findFirstSync();
       if (item != null) isar.localHistoryItems.deleteSync(item.id);
     });
