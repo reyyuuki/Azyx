@@ -1616,7 +1616,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         ),
         const SizedBox(height: 14),
         SizedBox(
-          height: 248,
+          height: 224,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
@@ -1624,11 +1624,22 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
             separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (context, idx) {
               final media = animeList[idx];
-              final rankNum = (idx + 1).toString();
-              final surfaceColor = theme.colorScheme.surface;
+              final rank = idx + 1;
+              final rankLabel = '#$rank';
+              final badgeColor = switch (rank) {
+                1 => const Color(0xFFFFC107),
+                2 => const Color(0xFFD6DCE5),
+                3 => const Color(0xFFE08D55),
+                _ => primary,
+              };
+              final hasRating =
+                  media.rating != null &&
+                  media.rating!.isNotEmpty &&
+                  media.rating != 'N/A' &&
+                  media.rating != '0.0';
 
               return InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 onTap: () {
                   final id = int.tryParse(media.id ?? '');
                   if (id != null) {
@@ -1640,68 +1651,167 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                     );
                   }
                 },
-                child: SizedBox(
-                  width: 162,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 162,
-                        height: 204,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Positioned(
-                              left: 0,
-                              bottom: 0,
-                              child: Text(
-                                rankNum,
-                                style: TextStyle(
-                                  fontFamily: 'Poppins-Bold',
-                                  fontSize: 72,
-                                  fontWeight: FontWeight.w900,
-                                  color: primary.withValues(alpha: 0.75),
-                                  height: 0.85,
-                                  letterSpacing: -4,
-                                ),
-                              ),
+                child: Container(
+                  width: 152,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: rank <= 3
+                          ? badgeColor.withValues(alpha: 0.45)
+                          : theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.16,
                             ),
-                            Positioned(
-                              left: 22,
-                              top: 0,
-                              right: 0,
-                              height: 194,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: media.image != null &&
-                                        media.image!.isNotEmpty
-                                    ? CachedNetworkImage(
-                                        imageUrl: media.image!,
-                                        fit: BoxFit.cover,
-                                        errorWidget: (_, __, ___) =>
-                                            const Icon(Broken.image, size: 30),
-                                      )
-                                    : const Icon(Broken.image, size: 30),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 22),
-                        child: Text(
-                          media.title ?? 'Unknown',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Poppins',
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                      width: rank <= 3 ? 1.1 : 0.8,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.25),
+                        blurRadius: 12,
+                        offset: const Offset(0, 6),
                       ),
                     ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (media.image != null && media.image!.isNotEmpty)
+                          CachedNetworkImage(
+                            imageUrl: media.image!,
+                            fit: BoxFit.cover,
+                            errorWidget: (_, __, ___) => Container(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              alignment: Alignment.center,
+                              child: const Icon(Broken.image, size: 30),
+                            ),
+                          )
+                        else
+                          Container(
+                            color: theme.colorScheme.surfaceContainerHighest,
+                            alignment: Alignment.center,
+                            child: const Icon(Broken.image, size: 30),
+                          ),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Color(0x33000000),
+                                Colors.transparent,
+                                Color(0xDD000000),
+                              ],
+                              stops: [0.0, 0.42, 1.0],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: rank <= 3
+                                  ? badgeColor
+                                  : Colors.black.withValues(alpha: 0.7),
+                              borderRadius: BorderRadius.circular(10),
+                              border: rank > 3
+                                  ? Border.all(
+                                      color: primary.withValues(alpha: 0.45),
+                                      width: 0.8,
+                                    )
+                                  : null,
+                            ),
+                            child: Text(
+                              rankLabel,
+                              style: TextStyle(
+                                fontFamily: 'Poppins-Bold',
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w900,
+                                color: rank <= 3 ? Colors.black : Colors.white,
+                                height: 1.0,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (hasRating)
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.7),
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.star_rounded,
+                                    size: 12,
+                                    color: Colors.amber,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    media.rating!,
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                      height: 1.0,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          left: 10,
+                          right: 10,
+                          bottom: 10,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                media.title ?? 'Unknown',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: 'Poppins-Bold',
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                  height: 1.2,
+                                ),
+                              ),
+                              if (media.type != null ||
+                                  media.episodes != null) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  '${media.type ?? 'TV'}${media.episodes != null ? ' · ${media.episodes} eps' : ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontSize: 10.5,
+                                    color: Colors.white.withValues(alpha: 0.72),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
