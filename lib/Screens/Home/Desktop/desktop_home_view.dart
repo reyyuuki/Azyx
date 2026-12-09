@@ -14,6 +14,7 @@ import 'package:azyx/Screens/Anime/Details/anime_details_screen.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/baked_blur_image.dart';
 import 'package:azyx/Screens/Anime/Watch/watch_screen.dart';
 import 'package:azyx/Screens/Home/UserLists/user_lists.dart';
+import 'package:azyx/Screens/News/calendar_news_screen.dart';
 import 'package:azyx/Screens/search/search_screen.dart';
 import 'package:azyx/Widgets/anime/anime_scrollable_list.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
@@ -46,6 +47,38 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
     'Sports',
     'Supernatural',
   ];
+
+  List<Media> get _activeSpotlight => switch (serviceHandler.serviceType.value) {
+        ServicesType.anilist => serviceHandler.anilistService.spotlight,
+        ServicesType.mal => serviceHandler.malService.spotlight,
+        ServicesType.simkl => serviceHandler.simklService.spotlight,
+      };
+
+  List<Media> get _activeTrending => switch (serviceHandler.serviceType.value) {
+        ServicesType.anilist => serviceHandler.anilistService.trending,
+        ServicesType.mal => serviceHandler.malService.trending,
+        ServicesType.simkl => serviceHandler.simklService.trendingSeries,
+      };
+
+  List<Media> get _activePopular => switch (serviceHandler.serviceType.value) {
+        ServicesType.anilist => serviceHandler.anilistService.popular,
+        ServicesType.mal => serviceHandler.malService.popular,
+        ServicesType.simkl => serviceHandler.simklService.popular,
+      };
+
+  List<Media> get _activeTopUpcoming =>
+      switch (serviceHandler.serviceType.value) {
+        ServicesType.anilist => serviceHandler.anilistService.topUpcoming,
+        ServicesType.mal => serviceHandler.malService.topUpcoming,
+        ServicesType.simkl => serviceHandler.simklService.topUpcoming,
+      };
+
+  List<Media> get _activeTrendingManga =>
+      switch (serviceHandler.serviceType.value) {
+        ServicesType.anilist => serviceHandler.anilistService.trendingM,
+        ServicesType.mal => serviceHandler.malService.trendingM,
+        ServicesType.simkl => serviceHandler.simklService.trendingMovies,
+      };
 
   void _resumeOrOpen(
     BuildContext context,
@@ -391,6 +424,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
       int nextEp = 1;
       int totalEp = 0;
       String rating = '';
+      Media? spotlightItem;
 
       if (historyItem != null) {
         title = historyItem.title ?? 'Unknown';
@@ -410,15 +444,14 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         totalEp = onlineItem.episodes ?? 0;
         rating = onlineItem.rating ?? '';
       } else {
-        final anilist = Get.find<AnilistService>();
-        final width = MediaQuery.of(context).size.width;
-        if (anilist.spotlight.isNotEmpty) {
-          final spot = anilist.spotlight.first;
-          title = spot.title ?? 'Featured Title';
-          image = spot.image ?? '';
-          banner = spot.bannerImage ?? spot.image ?? '';
-          rating = spot.rating ?? '';
-          totalEp = spot.episodes ?? 0;
+        final spotlightList = _activeSpotlight;
+        if (spotlightList.isNotEmpty) {
+          spotlightItem = spotlightList.first;
+          title = spotlightItem.title ?? 'Featured Title';
+          image = spotlightItem.image ?? '';
+          banner = spotlightItem.bannerImage ?? spotlightItem.image ?? '';
+          rating = spotlightItem.rating ?? '';
+          totalEp = spotlightItem.episodes ?? 0;
         }
       }
 
@@ -659,8 +692,21 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          onPressed: () =>
-                              _resumeOrOpen(context, historyItem, onlineItem),
+                          onPressed: () {
+                            if (historyItem != null || onlineItem != null) {
+                              _resumeOrOpen(context, historyItem, onlineItem);
+                              return;
+                            }
+                            final id = int.tryParse(spotlightItem?.id ?? '');
+                            if (id != null) {
+                              Navigator.of(context).push(
+                                AnimeDetailsScreen.route(
+                                  id: id,
+                                  tagg: 'hero_spotlight_$id',
+                                ),
+                              );
+                            }
+                          },
                         ),
                         const SizedBox(width: 12),
                         OutlinedButton(
@@ -689,7 +735,8 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                           onPressed: () {
                             final id =
                                 historyItem?.mediaId ??
-                                int.tryParse(onlineItem?.id ?? '');
+                                int.tryParse(onlineItem?.id ?? '') ??
+                                int.tryParse(spotlightItem?.id ?? '');
                             if (id != null) {
                               Navigator.of(context).push(
                                 AnimeDetailsScreen.route(
@@ -1038,7 +1085,6 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
   }
 
   Widget _buildCollections(BuildContext context) {
-    final anilist = Get.find<AnilistService>();
     final width = MediaQuery.of(context).size.width;
     final isMobile = width < 950;
     return Obx(() {
@@ -1049,9 +1095,9 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
       final animeList = serviceHandler.userAnimeList.toList();
       final mangaList = serviceHandler.userMangaList.toList();
       final animeHistory = localHistoryController.animeWatchingHistory.toList();
-      final trendingList = anilist.trending.toList();
-      final popularList = anilist.popular.toList();
-      final trendingMangaList = anilist.trendingM.toList();
+      final trendingList = _activeTrending.toList();
+      final popularList = _activePopular.toList();
+      final trendingMangaList = _activeTrendingManga.toList();
 
       final animeCount = user.animeCount ?? animeList.length;
       final mangaCount = user.mangaCount ?? mangaList.length;
@@ -1213,27 +1259,73 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Airing this week',
-                  style: TextStyle(
-                    fontFamily: 'Poppins-Bold',
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Airing this week',
+                    style: TextStyle(
+                      fontFamily: 'Poppins-Bold',
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  Text(
+                    'Next episodes of the most popular shows',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 13.5,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            InkWell(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const CalendarNewsScreen(),
+                  ),
+                );
+              },
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.35),
+                    width: 0.8,
                   ),
                 ),
-                Text(
-                  'Next episodes of the most popular shows',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 13.5,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.newspaper_rounded,
+                      size: 16,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Calendar & News',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ],
         ),
@@ -1524,15 +1616,16 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         ),
         const SizedBox(height: 14),
         SizedBox(
-          height: 250,
+          height: 248,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             itemCount: animeList.length > 10 ? 10 : animeList.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14),
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (context, idx) {
               final media = animeList[idx];
               final rankNum = (idx + 1).toString();
+              final surfaceColor = theme.colorScheme.surface;
 
               return InkWell(
                 borderRadius: BorderRadius.circular(16),
@@ -1547,58 +1640,69 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                     );
                   }
                 },
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      rankNum,
-                      style: TextStyle(
-                        fontFamily: 'Poppins-Bold',
-                        fontSize: 88,
-                        fontWeight: FontWeight.w900,
-                        color: primary.withValues(alpha: 0.85),
-                        height: 0.9,
-                        letterSpacing: -4,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    SizedBox(
-                      width: 140,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: SizedBox(
-                              width: 140,
-                              height: 195,
-                              child:
-                                  media.image != null && media.image!.isNotEmpty
-                                  ? CachedNetworkImage(
-                                      imageUrl: media.image!,
-                                      fit: BoxFit.cover,
-                                      errorWidget: (_, __, ___) =>
-                                          const Icon(Broken.image, size: 30),
-                                    )
-                                  : const Icon(Broken.image, size: 30),
+                child: SizedBox(
+                  width: 162,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 162,
+                        height: 204,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned(
+                              left: 0,
+                              bottom: 0,
+                              child: Text(
+                                rankNum,
+                                style: TextStyle(
+                                  fontFamily: 'Poppins-Bold',
+                                  fontSize: 72,
+                                  fontWeight: FontWeight.w900,
+                                  color: primary.withValues(alpha: 0.75),
+                                  height: 0.85,
+                                  letterSpacing: -4,
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            media.title ?? 'Unknown',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                            Positioned(
+                              left: 22,
+                              top: 0,
+                              right: 0,
+                              height: 194,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: media.image != null &&
+                                        media.image!.isNotEmpty
+                                    ? CachedNetworkImage(
+                                        imageUrl: media.image!,
+                                        fit: BoxFit.cover,
+                                        errorWidget: (_, __, ___) =>
+                                            const Icon(Broken.image, size: 30),
+                                      )
+                                    : const Icon(Broken.image, size: 30),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 22),
+                        child: Text(
+                          media.title ?? 'Unknown',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
@@ -1611,8 +1715,8 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final anilist = Get.find<AnilistService>();
     final width = MediaQuery.of(context).size.width;
+    final statusBarTop = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -1641,7 +1745,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
             physics: const BouncingScrollPhysics(),
             padding: EdgeInsets.fromLTRB(
               width < 950 ? 16 : 28,
-              width < 950 ? 16 : 24,
+              statusBarTop + (width < 950 ? 16 : 24),
               width < 950 ? 16 : 28,
               width < 950 ? 110 : 48,
             ),
@@ -1658,7 +1762,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                 _buildAiringRail(context),
                 const SizedBox(height: 32),
                 Obx(() {
-                  final trendingList = anilist.trending.toList();
+                  final trendingList = _activeTrending.toList();
                   return _buildRankedRail(
                     context,
                     'Trending now',
@@ -1669,7 +1773,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                 _buildGenresSection(context),
                 const SizedBox(height: 32),
                 Obx(() {
-                  final popularList = anilist.popular.toList();
+                  final popularList = _activePopular.toList();
                   return AnimeScrollableList(
                     title: 'Popular this season',
                     animeList: popularList,
@@ -1678,7 +1782,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                 }),
                 const SizedBox(height: 28),
                 Obx(() {
-                  final topList = anilist.topUpcoming.toList();
+                  final topList = _activeTopUpcoming.toList();
                   return AnimeScrollableList(
                     title: 'Top rated',
                     animeList: topList,

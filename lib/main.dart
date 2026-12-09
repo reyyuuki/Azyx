@@ -84,15 +84,19 @@ void main(List<String> args) async {
         } catch (_) {}
       }
       if (Platform.isAndroid || Platform.isIOS) {
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+        SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.manual,
+          overlays: [SystemUiOverlay.top],
+        );
         SystemChrome.setSystemUIOverlayStyle(
           const SystemUiOverlayStyle(
             systemNavigationBarDividerColor: Colors.transparent,
             systemNavigationBarContrastEnforced: false,
             systemNavigationBarColor: Colors.transparent,
-            systemNavigationBarIconBrightness: Brightness.dark,
+            systemNavigationBarIconBrightness: Brightness.light,
             statusBarColor: Colors.transparent,
             statusBarBrightness: Brightness.dark,
+            statusBarIconBrightness: Brightness.light,
           ),
         );
       }
