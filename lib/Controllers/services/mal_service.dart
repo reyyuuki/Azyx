@@ -122,10 +122,11 @@ class MalService extends GetxController implements BaseService, OnlineService {
         'https://myanimelist.net/v1/oauth2/authorize?response_type=code&client_id=$clientId&code_challenge=$codeChallenge';
 
     try {
-      final authCode = await OauthHelper.authenticate(
+      final authCode = await OauthHelper.chooseBrowserAndAuthenticate(
         context: context,
         url: url,
         callbackUrlScheme: 'azyx',
+        serviceName: 'MyAnimeList',
       );
       if (authCode != null) {
         final code = Uri.parse(authCode).queryParameters['code'];

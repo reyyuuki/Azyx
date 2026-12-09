@@ -80,7 +80,7 @@ class AnilistService extends GetxController
     String clientSecret = dotenv.get('CLIENT_SECRET');
     String redirectUri = dotenv.get('REDIRECT_URL');
 
-    if (selectedMethod == 'browser') {
+    if (selectedMethod == 'inapp' || selectedMethod == 'external') {
       final url =
           'https://anilist.co/api/v2/oauth/authorize?client_id=$clientId&redirect_uri=$redirectUri&response_type=code';
       try {
@@ -88,6 +88,9 @@ class AnilistService extends GetxController
           context: context,
           url: url,
           callbackUrlScheme: 'azyx',
+          mode: selectedMethod == 'inapp'
+              ? OauthBrowserMode.inApp
+              : OauthBrowserMode.external,
         );
         if (result != null) {
           final code = Uri.parse(result).queryParameters['code'];
@@ -147,10 +150,18 @@ class AnilistService extends GetxController
             const SizedBox(height: 24),
             _buildLoginOptionTile(
               context,
-              onPressed: () => Navigator.pop(context, 'browser'),
-              icon: Icons.language_rounded,
-              title: 'Login from Browser',
-              subtitle: 'Authenticate securely via browser interface',
+              onPressed: () => Navigator.pop(context, 'inapp'),
+              icon: Icons.web_rounded,
+              title: 'In-App Browser',
+              subtitle: 'Auto-closes as soon as login completes',
+            ),
+            const SizedBox(height: 12),
+            _buildLoginOptionTile(
+              context,
+              onPressed: () => Navigator.pop(context, 'external'),
+              icon: Icons.open_in_browser_rounded,
+              title: 'External Browser',
+              subtitle: 'Open AniList in your system browser',
             ),
             const SizedBox(height: 12),
             _buildLoginOptionTile(

@@ -22,10 +22,10 @@ import 'package:azyx/Widgets/common/community_scrollable_list.dart';
 import 'package:azyx/Widgets/header.dart';
 import 'package:azyx/utils/Functions/multiplier_extension.dart';
 import 'package:azyx/utils/functions.dart';
+import 'package:azyx/utils/oauth_helper.dart';
 import 'package:azyx/utils/utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' hide MediaType;
 import 'package:loading_indicator_m3e/loading_indicator_m3e.dart';
@@ -235,10 +235,15 @@ class SimklService extends GetxController
     final url =
         'https://simkl.com/oauth/authorize?response_type=code&client_id=$clientId&redirect_uri=$redirectUri';
     try {
-      final result = await FlutterWebAuth2.authenticate(
+      final context = Get.context;
+      if (context == null) return;
+      final result = await OauthHelper.chooseBrowserAndAuthenticate(
+        context: context,
         url: url,
         callbackUrlScheme: 'azyx',
+        serviceName: 'SIMKL',
       );
+      if (result == null) return;
       final code = Uri.parse(result).queryParameters['code'];
       if (code != null) {
         await _exchangeCodeForToken(code);
