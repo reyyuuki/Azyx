@@ -11,7 +11,9 @@ import 'package:azyx/Models/anime_all_data.dart';
 import 'package:azyx/Models/media.dart';
 import 'package:azyx/Models/user_media.dart';
 import 'package:azyx/Screens/Anime/Details/anime_details_screen.dart';
+import 'package:azyx/Screens/Anime/Details/widgets/baked_blur_image.dart';
 import 'package:azyx/Screens/Anime/Watch/watch_screen.dart';
+import 'package:azyx/Screens/Home/UserLists/user_lists.dart';
 import 'package:azyx/Screens/search/search_screen.dart';
 import 'package:azyx/Widgets/anime/anime_scrollable_list.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
@@ -66,9 +68,9 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                 title: historyItem.title ?? 'Unknown',
                 url: historyItem.link ?? '',
                 number:
-                    RegExp(r'(\d+(?:\.\d+)?)')
-                        .firstMatch(historyItem.progress ?? '')
-                        ?.group(1) ??
+                    RegExp(
+                      r'(\d+(?:\.\d+)?)',
+                    ).firstMatch(historyItem.progress ?? '')?.group(1) ??
                     '1',
                 episodeTitle: historyItem.title,
                 source: historyItem.sourceName,
@@ -327,6 +329,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
       );
     });
   }
+
   Widget _buildProgressStrip(int current, int total, Color primary) {
     if (total > 0 && total <= 30) {
       return Row(
@@ -341,8 +344,8 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                 color: isPast
                     ? primary
                     : (isCurrent
-                        ? Colors.transparent
-                        : Colors.white.withValues(alpha: 0.2)),
+                          ? Colors.transparent
+                          : Colors.white.withValues(alpha: 0.2)),
                 borderRadius: BorderRadius.circular(2.5),
                 border: isCurrent
                     ? Border.all(color: primary, width: 1.2)
@@ -373,8 +376,8 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
 
     return Obx(() {
       final history = localHistoryController.animeWatchingHistory.toList();
-      final userWatching =
-          serviceHandler.userAnimeList.currentlyWatching.toList();
+      final userWatching = serviceHandler.userAnimeList.currentlyWatching
+          .toList();
 
       final hasHistory = history.isNotEmpty;
       final hasOnline = userWatching.isNotEmpty;
@@ -393,9 +396,9 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         title = historyItem.title ?? 'Unknown';
         image = historyItem.image ?? '';
         final parsedEp = double.tryParse(
-          RegExp(r'(\d+(?:\.\d+)?)')
-                  .firstMatch(historyItem.progress ?? '')
-                  ?.group(1) ??
+          RegExp(
+                r'(\d+(?:\.\d+)?)',
+              ).firstMatch(historyItem.progress ?? '')?.group(1) ??
               '1',
         )?.toInt();
         nextEp = (parsedEp ?? 1) + 1;
@@ -408,7 +411,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         rating = onlineItem.rating ?? '';
       } else {
         final anilist = Get.find<AnilistService>();
-    final width = MediaQuery.of(context).size.width;
+        final width = MediaQuery.of(context).size.width;
         if (anilist.spotlight.isNotEmpty) {
           final spot = anilist.spotlight.first;
           title = spot.title ?? 'Featured Title';
@@ -425,10 +428,11 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
       if (hasHistory && history.length > 1) {
         for (var i = 1; i < history.length && i < 5; i++) {
           final it = history[i];
-          final curEp = double.tryParse(
-                RegExp(r'(\d+(?:\.\d+)?)')
-                        .firstMatch(it.progress ?? '')
-                        ?.group(1) ??
+          final curEp =
+              double.tryParse(
+                RegExp(
+                      r'(\d+(?:\.\d+)?)',
+                    ).firstMatch(it.progress ?? '')?.group(1) ??
                     '1',
               )?.toInt() ??
               1;
@@ -465,9 +469,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
           border: Border.all(
-            color: theme.colorScheme.outlineVariant.withValues(
-              alpha: 0.12,
-            ),
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.12),
             width: 0.8,
           ),
           boxShadow: [
@@ -609,9 +611,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                                     fontFamily: 'Poppins',
                                     fontSize: isMobile ? 12 : 13,
                                     fontWeight: FontWeight.w500,
-                                    color: Colors.white.withValues(
-                                      alpha: 0.7,
-                                    ),
+                                    color: Colors.white.withValues(alpha: 0.7),
                                   ),
                                 ),
                               const SizedBox(height: 2),
@@ -650,25 +650,17 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                               borderRadius: BorderRadius.circular(24),
                             ),
                           ),
-                          icon: const Icon(
-                            Icons.play_arrow_rounded,
-                            size: 22,
-                          ),
+                          icon: const Icon(Icons.play_arrow_rounded, size: 22),
                           label: Text(
-                            hasHistory || hasOnline
-                                ? 'Resume'
-                                : 'Watch now',
+                            hasHistory || hasOnline ? 'Resume' : 'Watch now',
                             style: TextStyle(
                               fontFamily: 'Poppins-Bold',
                               fontSize: isMobile ? 13.5 : 14.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          onPressed: () => _resumeOrOpen(
-                            context,
-                            historyItem,
-                            onlineItem,
-                          ),
+                          onPressed: () =>
+                              _resumeOrOpen(context, historyItem, onlineItem),
                         ),
                         const SizedBox(width: 12),
                         OutlinedButton(
@@ -695,7 +687,8 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                             ),
                           ),
                           onPressed: () {
-                            final id = historyItem?.mediaId ??
+                            final id =
+                                historyItem?.mediaId ??
                                 int.tryParse(onlineItem?.id ?? '');
                             if (id != null) {
                               Navigator.of(context).push(
@@ -741,10 +734,8 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                   physics: const BouncingScrollPhysics(),
                   itemCount: sideItems.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (_, idx) => SizedBox(
-                    width: 260,
-                    child: sideItems[idx],
-                  ),
+                  itemBuilder: (_, idx) =>
+                      SizedBox(width: 260, child: sideItems[idx]),
                 ),
               ),
             ],
@@ -806,6 +797,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
       );
     });
   }
+
   Widget _buildSideQueueItem({
     required BuildContext context,
     required String title,
@@ -881,7 +873,8 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                     child: LinearProgressIndicator(
                       value: percent,
                       minHeight: 3.5,
-                      backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                      backgroundColor:
+                          theme.colorScheme.surfaceContainerHighest,
                       valueColor: AlwaysStoppedAnimation<Color>(primary),
                     ),
                   ),
@@ -947,13 +940,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(
-                    child: _buildStatItem(
-                      context,
-                      days,
-                      'Days spent',
-                    ),
-                  ),
+                  Expanded(child: _buildStatItem(context, days, 'Days spent')),
                   _buildStatDivider(theme),
                   Expanded(
                     child: _buildStatItem(
@@ -998,11 +985,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
             ),
             _buildStatDivider(theme),
             Expanded(
-              child: _buildStatItem(
-                context,
-                days,
-                'Days spent watching',
-              ),
+              child: _buildStatItem(context, days, 'Days spent watching'),
             ),
             _buildStatDivider(theme),
             Expanded(
@@ -1017,6 +1000,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
       );
     });
   }
+
   Widget _buildStatDivider(ThemeData theme) {
     return Container(
       width: 1,
@@ -1058,6 +1042,9 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
     final width = MediaQuery.of(context).size.width;
     final isMobile = width < 950;
     return Obx(() {
+      if (!serviceHandler.isLoggedIn.value) {
+        return const SizedBox.shrink();
+      }
       final user = serviceHandler.userData.value;
       final animeList = serviceHandler.userAnimeList.toList();
       final mangaList = serviceHandler.userMangaList.toList();
@@ -1071,14 +1058,18 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
 
       final animePosters = <String>[];
       for (final e in animeList) {
-        if (e.image != null && e.image!.isNotEmpty && !animePosters.contains(e.image)) {
+        if (e.image != null &&
+            e.image!.isNotEmpty &&
+            !animePosters.contains(e.image)) {
           animePosters.add(e.image!);
           if (animePosters.length == 3) break;
         }
       }
       if (animePosters.length < 3) {
         for (final e in animeHistory) {
-          if (e.image != null && e.image!.isNotEmpty && !animePosters.contains(e.image)) {
+          if (e.image != null &&
+              e.image!.isNotEmpty &&
+              !animePosters.contains(e.image)) {
             animePosters.add(e.image!);
             if (animePosters.length == 3) break;
           }
@@ -1086,7 +1077,9 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
       }
       if (animePosters.length < 3) {
         for (final e in trendingList) {
-          if (e.image != null && e.image!.isNotEmpty && !animePosters.contains(e.image)) {
+          if (e.image != null &&
+              e.image!.isNotEmpty &&
+              !animePosters.contains(e.image)) {
             animePosters.add(e.image!);
             if (animePosters.length == 3) break;
           }
@@ -1094,7 +1087,9 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
       }
       if (animePosters.length < 3) {
         for (final e in popularList) {
-          if (e.image != null && e.image!.isNotEmpty && !animePosters.contains(e.image)) {
+          if (e.image != null &&
+              e.image!.isNotEmpty &&
+              !animePosters.contains(e.image)) {
             animePosters.add(e.image!);
             if (animePosters.length == 3) break;
           }
@@ -1106,14 +1101,18 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
 
       final mangaPosters = <String>[];
       for (final e in mangaList) {
-        if (e.image != null && e.image!.isNotEmpty && !mangaPosters.contains(e.image)) {
+        if (e.image != null &&
+            e.image!.isNotEmpty &&
+            !mangaPosters.contains(e.image)) {
           mangaPosters.add(e.image!);
           if (mangaPosters.length == 3) break;
         }
       }
       if (mangaPosters.length < 3) {
         for (final e in trendingMangaList) {
-          if (e.image != null && e.image!.isNotEmpty && !mangaPosters.contains(e.image)) {
+          if (e.image != null &&
+              e.image!.isNotEmpty &&
+              !mangaPosters.contains(e.image)) {
             mangaPosters.add(e.image!);
             if (mangaPosters.length == 3) break;
           }
@@ -1121,7 +1120,9 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
       }
       if (mangaPosters.length < 3) {
         for (final e in popularList) {
-          if (e.image != null && e.image!.isNotEmpty && !mangaPosters.contains(e.image)) {
+          if (e.image != null &&
+              e.image!.isNotEmpty &&
+              !mangaPosters.contains(e.image)) {
             mangaPosters.add(e.image!);
             if (mangaPosters.length == 3) break;
           }
@@ -1132,58 +1133,65 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
       }
 
       if (isMobile) {
-        return Column(
-          children: [
-            FannedCollectionCard(
-              title: 'Anime',
-              count: animeCount.toString(),
-              actionLabel: 'Open your list',
-              posterUrls: animePosters,
-              onTap: () {
-                index.value = 1;
-              },
-            ),
-            const SizedBox(height: 14),
-            FannedCollectionCard(
-              title: 'Manga',
-              count: mangaCount.toString(),
-              actionLabel: 'Open your list',
-              posterUrls: mangaPosters,
-              onTap: () {
-                index.value = 3;
-              },
-            ),
-          ],
+        return Padding(
+          padding: const EdgeInsets.only(top: 28),
+          child: Column(
+            children: [
+              FannedCollectionCard(
+                title: 'Anime',
+                count: animeCount.toString(),
+                actionLabel: 'Open your list',
+                posterUrls: animePosters,
+                onTap: () {
+                  Get.to(() => const UserListPage(isManga: false));
+                },
+              ),
+              const SizedBox(height: 14),
+              FannedCollectionCard(
+                title: 'Manga',
+                count: mangaCount.toString(),
+                actionLabel: 'Open your list',
+                posterUrls: mangaPosters,
+                onTap: () {
+                  Get.to(() => const UserListPage(isManga: true));
+                },
+              ),
+            ],
+          ),
         );
       }
 
-      return Row(
-        children: [
-          Expanded(
-            child: FannedCollectionCard(
-              title: 'Anime',
-              count: animeCount.toString(),
-              actionLabel: 'Open your list',
-              posterUrls: animePosters,
-              onTap: () {
-                index.value = 1;
-              },
+      return Padding(
+        padding: const EdgeInsets.only(top: 28),
+        child: Row(
+          children: [
+            Expanded(
+              child: FannedCollectionCard(
+                title: 'Anime',
+                count: animeCount.toString(),
+                actionLabel: 'Open your list',
+                posterUrls: animePosters,
+                onTap: () {
+                  Get.to(() => const UserListPage(isManga: false));
+                },
+              ),
             ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: FannedCollectionCard(
-              title: 'Manga',
-              count: mangaCount.toString(),
-              actionLabel: 'Open your list',
-              posterUrls: mangaPosters,
-              onTap: () {
-                index.value = 3;
-              },
+            const SizedBox(width: 16),
+            Expanded(
+              child: FannedCollectionCard(
+                title: 'Manga',
+                count: mangaCount.toString(),
+                actionLabel: 'Open your list',
+                posterUrls: mangaPosters,
+                onTap: () {
+                  Get.to(() => const UserListPage(isManga: true));
+                },
+              ),
             ),
-          ),
-        ],
-      );    });
+          ],
+        ),
+      );
+    });
   }
 
   Widget _buildAiringRail(BuildContext context) {
@@ -1374,7 +1382,8 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                           child: SizedBox(
                             width: 58,
                             height: 84,
-                            child: (anime.image != null && anime.image!.isNotEmpty)
+                            child:
+                                (anime.image != null && anime.image!.isNotEmpty)
                                 ? CachedNetworkImage(
                                     imageUrl: anime.image!,
                                     fit: BoxFit.cover,
@@ -1564,8 +1573,8 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                             child: SizedBox(
                               width: 140,
                               height: 195,
-                              child: media.image != null &&
-                                      media.image!.isNotEmpty
+                              child:
+                                  media.image != null && media.image!.isNotEmpty
                                   ? CachedNetworkImage(
                                       imageUrl: media.image!,
                                       fit: BoxFit.cover,
@@ -1644,7 +1653,6 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                 _buildHeroSection(context),
                 const SizedBox(height: 28),
                 _buildStatsStrip(context),
-                const SizedBox(height: 28),
                 _buildCollections(context),
                 const SizedBox(height: 32),
                 _buildAiringRail(context),
@@ -1726,13 +1734,7 @@ class _FannedCollectionCardState extends State<FannedCollectionCard> {
       }),
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: () {
-          if (!_isTapped) {
-            setState(() => _isTapped = true);
-          } else {
-            widget.onTap();
-          }
-        },
+        onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeOutCubic,
@@ -1762,16 +1764,10 @@ class _FannedCollectionCardState extends State<FannedCollectionCard> {
               children: [
                 if (urls.isNotEmpty)
                   Positioned.fill(
-                    child: Opacity(
+                    child: BakedBlurImage(
+                      url: urls.first,
+                      blurSigma: 20.0,
                       opacity: 0.28,
-                      child: ImageFiltered(
-                        imageFilter: ImageFilter.blur(sigmaX: 44, sigmaY: 44),
-                        child: CachedNetworkImage(
-                          imageUrl: urls.first,
-                          fit: BoxFit.cover,
-                          errorWidget: (_, __, ___) => const SizedBox.shrink(),
-                        ),
-                      ),
                     ),
                   ),
                 Positioned.fill(
@@ -1831,7 +1827,9 @@ class _FannedCollectionCardState extends State<FannedCollectionCard> {
                           AnimatedSlide(
                             duration: const Duration(milliseconds: 250),
                             curve: Curves.easeOutCubic,
-                            offset: isExpanded ? const Offset(0.2, 0) : Offset.zero,
+                            offset: isExpanded
+                                ? const Offset(0.2, 0)
+                                : Offset.zero,
                             child: Icon(
                               Icons.arrow_forward_rounded,
                               size: 15,
@@ -1867,34 +1865,37 @@ class _FannedCollectionCardState extends State<FannedCollectionCard> {
     final leftUrl = urls[0];
     final rightUrl = urls.length > 2 ? urls[2] : urls[0];
 
-    widgets.add(_buildPoster(
-      url: leftUrl,
-      left: isExpanded ? 8.0 : 68.0,
-      bottom: isExpanded ? -20.0 : -22.0,
-      turns: isExpanded ? (-12.5 / 360.0) : 0.0,
-      opacity: isExpanded ? 1.0 : 0.0,
-    ));
-
-    widgets.add(_buildPoster(
-      url: rightUrl,
-      left: isExpanded ? 128.0 : 68.0,
-      bottom: isExpanded ? -20.0 : -22.0,
-      turns: isExpanded ? (12.5 / 360.0) : 0.0,
-      opacity: isExpanded ? 1.0 : 0.0,
-    ));
-
-    widgets.add(_buildPoster(
-      url: centerUrl,
-      left: 68.0,
-      bottom: -22.0,
-      turns: 0.0,
-      opacity: 1.0,
-    ));
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: widgets,
+    widgets.add(
+      _buildPoster(
+        url: leftUrl,
+        left: isExpanded ? 8.0 : 68.0,
+        bottom: isExpanded ? -20.0 : -22.0,
+        turns: isExpanded ? (-12.5 / 360.0) : 0.0,
+        opacity: isExpanded ? 1.0 : 0.0,
+      ),
     );
+
+    widgets.add(
+      _buildPoster(
+        url: rightUrl,
+        left: isExpanded ? 128.0 : 68.0,
+        bottom: isExpanded ? -20.0 : -22.0,
+        turns: isExpanded ? (12.5 / 360.0) : 0.0,
+        opacity: isExpanded ? 1.0 : 0.0,
+      ),
+    );
+
+    widgets.add(
+      _buildPoster(
+        url: centerUrl,
+        left: 68.0,
+        bottom: -22.0,
+        turns: 0.0,
+        opacity: 1.0,
+      ),
+    );
+
+    return Stack(clipBehavior: Clip.none, children: widgets);
   }
 
   Widget _buildPoster({
@@ -1944,7 +1945,11 @@ class _FannedCollectionCardState extends State<FannedCollectionCard> {
                 errorWidget: (_, __, ___) => Container(
                   color: Colors.grey.shade900,
                   child: const Center(
-                    child: Icon(Icons.broken_image_outlined, size: 28, color: Colors.white38),
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      size: 28,
+                      color: Colors.white38,
+                    ),
                   ),
                 ),
               ),

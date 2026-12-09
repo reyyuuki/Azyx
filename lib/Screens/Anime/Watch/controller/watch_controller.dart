@@ -8,13 +8,18 @@ import 'package:anymex_extension_runtime_bridge/Models/DEpisode.dart';
 import 'package:azyx/Constants/constants.dart';
 import 'package:azyx/Controllers/anilist_add_to_list_controller.dart';
 import 'package:azyx/Controllers/anilist_auth.dart';
+import 'package:azyx/Controllers/discord/discord_rpc.dart';
 import 'package:azyx/Controllers/online_subtitles_controller.dart';
 import 'package:azyx/Controllers/services/service_handler.dart';
 import 'package:azyx/Controllers/settings_controller.dart';
 import 'package:azyx/Controllers/source/source_controller.dart';
 import 'package:azyx/Controllers/local_history_controller.dart';
 import 'package:azyx/Database/isar_models/episode_class.dart';
+import 'package:azyx/Database/keys/data_keys.dart';
+import 'package:azyx/Database/kv_helper.dart';
 import 'package:azyx/Functions/string_extensions.dart';
+import 'package:azyx/utils/shaders.dart';
+import 'package:better_native_video_player/better_native_video_player.dart';
 import 'package:azyx/Models/anime_all_data.dart';
 import 'package:azyx/Database/isar_models/local_history_item.dart';
 import 'package:azyx/Screens/Anime/Watch/Watchium/watchium_model.dart';
@@ -26,11 +31,13 @@ import 'package:azyx/Screens/Anime/Watch/widgets/indicator.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_container.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
+import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:azyx/Widgets/common/m3_slider.dart';
 import 'package:azyx/Widgets/common/slider_bar.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
 import 'package:azyx/utils/Functions/multiplier_extension.dart';
 import 'package:azyx/utils/color_profiler.dart';
+import 'package:azyx/utils/pip_controller.dart';
 import 'package:azyx/utils/utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,6 +55,19 @@ enum ResizeModes { contain, cover, fill }
 class WatchController extends GetxController with WidgetsBindingObserver {
   late Player player;
   late VideoController controller;
+  NativeVideoPlayerController? nativeController;
+  final List<StreamSubscription<dynamic>> _nativeSubs = [];
+  final RxBool isAirplayAvailable = false.obs;
+  final RxBool isAirplayConnected = false.obs;
+  final RxBool isPipMode = false.obs;
+  final RxBool isPipAvailable = false.obs;
+  final RxDouble _nativeAspectRatio = (16 / 9).obs;
+  bool get isNativePlayer =>
+      (Platform.isAndroid || Platform.isIOS) &&
+      !PlayerKeys.useMediaKit.get<bool>(true);
+  static int _nativePlayerIdSeed = 1;
+  bool _isMuted = false;
+  double _volumeBeforeMute = 1.0;
   late WatchiumService watchiumService;
   final Rx<bool> showControls = true.obs;
   final Rx<bool> isControlsLocked = false.obs;
@@ -89,6 +109,7 @@ class WatchController extends GetxController with WidgetsBindingObserver {
   Timer? _heartbeatTimer;
   StreamSubscription? _roomStateSubscription;
   StreamSubscription<AccelerometerEvent>? _accelerometerSub;
+  Worker? _titleBarWorker;
   DeviceOrientation _currentLandscapeOrientation =
       DeviceOrientation.landscapeLeft;
   DateTime _lastOrientationCheck = DateTime.fromMillisecondsSinceEpoch(0);
@@ -157,33 +178,49 @@ class WatchController extends GetxController with WidgetsBindingObserver {
       (timer) => localHistoryEntry(),
     );
 
+    isBuffering.value = true;
+    _initPip();
+    if (AzyxTitleBar.isDesktop) {
+      AzyxTitleBar.isHiddenInPlayer.value = !showControls.value;
+      _titleBarWorker = ever(showControls, (bool visible) {
+        AzyxTitleBar.isHiddenInPlayer.value = !visible;
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.microtask(() {
+      Future.microtask(() async {
         if (isClosed) return;
-        player = Player(
-          configuration: const PlayerConfiguration(
-            bufferSize: 64 * 1024 * 1024,
-          ),
-        );
-        _configurePlayerStreaming();
-        controller = VideoController(
-          player,
-          configuration: const VideoControllerConfiguration(
-            androidAttachSurfaceAfterVideoParameters: true,
-          ),
-        );
-        isPlayerReady.value = true;
-        _setupPlayerListeners();
-        applySavedProfile();
-        if (playerData.url != null && playerData.url!.isNotEmpty) {
-          final bool shouldPlay =
-              (watchiumService.inRoom && !watchiumService.isHost.value)
-              ? (watchiumService.roomState.value?.playback?.isPlaying ?? false)
-              : true;
-          player.open(
-            Media(playerData.url!, start: initialStart, httpHeaders: headers),
-            play: shouldPlay,
+        if (isNativePlayer) {
+          await _initNativePlayer(
+            url: playerData.url,
+            start: initialStart,
+            headers: headers,
           );
+        } else {
+          player = Player(
+            configuration: const PlayerConfiguration(
+              bufferSize: 64 * 1024 * 1024,
+            ),
+          );
+          _configurePlayerStreaming();
+          controller = VideoController(
+            player,
+            configuration: const VideoControllerConfiguration(
+              androidAttachSurfaceAfterVideoParameters: true,
+            ),
+          );
+          isPlayerReady.value = true;
+          _setupPlayerListeners();
+          applySavedProfile();
+          if (playerData.url != null && playerData.url!.isNotEmpty) {
+            final bool shouldPlay =
+                (watchiumService.inRoom && !watchiumService.isHost.value)
+                ? (watchiumService.roomState.value?.playback?.isPlaying ?? false)
+                : true;
+            player.open(
+              Media(playerData.url!, start: initialStart, httpHeaders: headers),
+              play: shouldPlay,
+            );
+          }
         }
         updateEntry();
         _handleVolumeAndBrightness();
@@ -191,12 +228,12 @@ class WatchController extends GetxController with WidgetsBindingObserver {
           final pb = watchiumService.roomState.value?.playback;
           if (pb != null) {
             if (pb.positionSec > 0) {
-              player.seek(Duration(seconds: pb.positionSec.toInt()));
+              seekTo(Duration(seconds: pb.positionSec.toInt()));
             }
             if (pb.isPlaying) {
-              player.play();
+              playMedia();
             } else {
-              player.pause();
+              pauseMedia();
             }
           }
         }
@@ -327,6 +364,27 @@ class WatchController extends GetxController with WidgetsBindingObserver {
     });
     player.stream.playing.listen((p) {
       isPlaying.value = p;
+      if (p) {
+        isBuffering.value = false;
+      }
+      if (Get.isRegistered<DiscordRPCController>()) {
+        if (p) {
+          DiscordRPCController.instance.updateAnimePresence(
+            animeData: animeData.value,
+            position: position.value,
+            duration: totalDuration.value,
+          );
+        } else {
+          DiscordRPCController.instance.updateAnimePresencePaused(
+            animeData: animeData.value,
+            position: position.value,
+            duration: totalDuration.value,
+          );
+        }
+      }
+      if (!isNativePlayer) {
+        PipController.updatePlaybackState(p);
+      }
       if (watchiumService.inRoom) {
         if (watchiumService.isHost.value) {
           final pos = position.value.inSeconds.toDouble();
@@ -736,8 +794,277 @@ class WatchController extends GetxController with WidgetsBindingObserver {
     seek10Seconds(isLeft);
   }
 
+  Future<void> _initNativePlayer({
+    String? url,
+    Duration? start,
+    Map<String, String>? headers,
+  }) async {
+    final ctrl = NativeVideoPlayerController(
+      id: _nativePlayerIdSeed++,
+      autoPlay: true,
+      allowsPictureInPicture: true,
+      canStartPictureInPictureAutomatically: true,
+      lockToLandscape: false,
+      enableHDR: true,
+      showNativeControls: false,
+      preventFullscreenSwipeDismiss: true,
+    );
+    nativeController = ctrl;
+    _nativeSubs.add(
+      ctrl.positionStream.listen((pos) => position.value = pos),
+    );
+    _nativeSubs.add(
+      ctrl.durationStream.listen((dur) => totalDuration.value = dur),
+    );
+    _nativeSubs.add(
+      ctrl.bufferedPositionStream.listen((buf) => buffered.value = buf),
+    );
+    _nativeSubs.add(
+      ctrl.videoSizeStream.listen((size) {
+        if (size.width > 0 && size.height > 0) {
+          _nativeAspectRatio.value = size.width / size.height;
+        }
+      }),
+    );
+    _nativeSubs.add(
+      ctrl.playerStateStream.listen((state) {
+        final playingNow = state == PlayerActivityState.playing;
+        isPlaying.value = playingNow;
+        isBuffering.value =
+            state == PlayerActivityState.buffering ||
+            state == PlayerActivityState.loading;
+        if (Get.isRegistered<DiscordRPCController>()) {
+          if (playingNow) {
+            DiscordRPCController.instance.updateAnimePresence(
+              animeData: animeData.value,
+              position: position.value,
+              duration: totalDuration.value,
+            );
+          } else if (state == PlayerActivityState.paused) {
+            DiscordRPCController.instance.updateAnimePresencePaused(
+              animeData: animeData.value,
+              position: position.value,
+              duration: totalDuration.value,
+            );
+          }
+        }
+      }),
+    );
+    _nativeSubs.add(
+      ctrl.isAirplayAvailableStream.listen((v) => isAirplayAvailable.value = v),
+    );
+    _nativeSubs.add(
+      ctrl.isAirplayConnectedStream.listen((v) => isAirplayConnected.value = v),
+    );
+    _nativeSubs.add(
+      ctrl.isPipEnabledStream.listen((active) => isPipMode.value = active),
+    );
+    await ctrl.initialize();
+    isPipAvailable.value = await ctrl.isPictureInPictureAvailable();
+    isPlayerReady.value = true;
+    if (url != null && url.isNotEmpty) {
+      await ctrl.load(
+        url: url,
+        headers: headers,
+        startAt: start,
+        force: true,
+      );
+    }
+  }
+
+  Widget buildVideoView() {
+    if (isNativePlayer && nativeController != null) {
+      final nativeWidget = IgnorePointer(
+        child: NativeVideoPlayer(controller: nativeController!),
+      );
+      return Obx(() {
+        final fit = getMode(currentMode);
+        final ratio = _nativeAspectRatio.value > 0
+            ? _nativeAspectRatio.value
+            : 16 / 9;
+        if (Platform.isIOS) {
+          if (fit == BoxFit.fill || fit == BoxFit.cover) {
+            return SizedBox.expand(child: nativeWidget);
+          }
+          return Center(
+            child: AspectRatio(aspectRatio: ratio, child: nativeWidget),
+          );
+        }
+        return SizedBox.expand(
+          child: FittedBox(
+            fit: fit,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              width: 1000 * ratio,
+              height: 1000,
+              child: nativeWidget,
+            ),
+          ),
+        );
+      });
+    }
+    return Video(
+      fit: getMode(currentMode),
+      controller: controller,
+      filterQuality: FilterQuality.low,
+      subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
+      controls: null,
+    );
+  }
+
+  void playMedia() {
+    if (isNativePlayer) {
+      nativeController?.play();
+    } else {
+      player.play();
+    }
+  }
+
+  void pauseMedia() {
+    if (isNativePlayer) {
+      nativeController?.pause();
+    } else {
+      player.pause();
+    }
+  }
+
+  void togglePlayPause() {
+    if (isPlaying.value) {
+      pauseMedia();
+    } else {
+      playMedia();
+    }
+  }
+
+  void setPlaybackSpeed(double rate) {
+    if (isNativePlayer) {
+      nativeController?.setSpeed(rate);
+    } else {
+      player.setRate(rate);
+    }
+  }
+
+  void onDesktopMouseHover() {
+    if (Platform.isAndroid || Platform.isIOS) return;
+    if (!showControls.value) {
+      showControls.value = true;
+    }
+    hideControlsTimer?.cancel();
+    hideControlsTimer = Timer(
+      const Duration(seconds: 3),
+      () => showControls.value = false,
+    );
+  }
+
+  KeyEventResult handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (isControlsLocked.value) return KeyEventResult.ignored;
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final isCtrl = HardwareKeyboard.instance.isControlPressed;
+
+    if (event is KeyDownEvent && isCtrl && !isNativePlayer) {
+      final shaderModes = const [
+        'Anime4K: Mode A (Fast)',
+        'Anime4K: Mode B (Fast)',
+        'Anime4K: Mode C (Fast)',
+        'Anime4K: Mode A+A (Fast)',
+        'Anime4K: Mode B+B (Fast)',
+        'Anime4K: Mode C+A (Fast)',
+      ];
+      final digitKeys = const [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.digit4,
+        LogicalKeyboardKey.digit5,
+        LogicalKeyboardKey.digit6,
+      ];
+      final idx = digitKeys.indexOf(key);
+      if (idx != -1) {
+        PlayerShaders.isEnabled = true;
+        PlayerShaders.setShaders(player, shaderModes[idx]);
+        azyxSnackBar('Shader: ${shaderModes[idx]}');
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.digit0) {
+        PlayerShaders.isEnabled = false;
+        PlayerShaders.setShaders(player, 'Default');
+        azyxSnackBar('Shaders cleared');
+        return KeyEventResult.handled;
+      }
+    }
+
+    if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.keyJ) {
+      seek10Seconds(true);
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
+        AzyxTitleBar.isDesktop &&
+        (key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.f11)) {
+      toggleDesktopFullScreen();
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
+        AzyxTitleBar.isDesktop &&
+        AzyxTitleBar.isFullScreen.value &&
+        key == LogicalKeyboardKey.escape) {
+      AzyxTitleBar.setFullScreen(false);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight || key == LogicalKeyboardKey.keyL) {
+      seek10Seconds(false);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      final next = (_volumeValue.value + 0.05).clamp(0.0, 1.0);
+      setVolume(next);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      final next = (_volumeValue.value - 0.05).clamp(0.0, 1.0);
+      setVolume(next);
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent) {
+      if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyK) {
+        togglePlayPause();
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyM) {
+        if (_isMuted) {
+          _isMuted = false;
+          setVolume(_volumeBeforeMute);
+        } else {
+          _volumeBeforeMute = _volumeValue.value > 0 ? _volumeValue.value : 0.5;
+          _isMuted = true;
+          setVolume(0.0);
+        }
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyN) {
+        changeEpisode(true);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyP) {
+        changeEpisode(false);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.escape && showEpisodesBox.value) {
+        showEpisodesBox.value = false;
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
+  }
+
   void seekTo(Duration pos) {
-    player.seek(pos);
+    if (isNativePlayer) {
+      nativeController?.seekTo(pos);
+    } else {
+      player.seek(pos);
+    }
     if (watchiumService.inRoom && watchiumService.isHost.value) {
       watchiumService.sendSeek(pos.inSeconds.toDouble());
     }
@@ -985,16 +1312,48 @@ class WatchController extends GetxController with WidgetsBindingObserver {
           //   icon: Icons.group_rounded,
           //   size: 19,
           // ),
+          if (Platform.isAndroid || Platform.isIOS)
+            Obx(
+              () => isPipAvailable.value
+                  ? _playerIconButton(
+                      context: context,
+                      onPressed: enterPip,
+                      icon: Icons.picture_in_picture_alt_rounded,
+                      size: 19,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          if (isNativePlayer)
+            Obx(
+              () => isAirplayAvailable.value
+                  ? _playerIconButton(
+                      context: context,
+                      onPressed: () => nativeController?.showAirPlayPicker(),
+                      icon: Icons.airplay_rounded,
+                      size: 19,
+                    )
+                  : const SizedBox.shrink(),
+            ),
           _playerIconButton(
             context: context,
             onPressed: () {
               showQualitySheet(
                 context,
                 animeData,
-                player,
+                isNativePlayer ? null : player,
                 position,
                 isPotraitOrientaion,
                 onLinkSelected: () => _failedUrls.clear(),
+                onSelectVideo: isNativePlayer
+                    ? (item, headers) async {
+                        await nativeController?.load(
+                          url: item.url,
+                          headers: headers,
+                          startAt: position.value,
+                          force: true,
+                        );
+                      }
+                    : null,
               );
             },
             icon: Icons.hd_rounded,
@@ -1138,6 +1497,18 @@ class WatchController extends GetxController with WidgetsBindingObserver {
                 },
                 icon: getModeIcon(currentMode),
                 size: 19,
+              ),
+            ),
+          if (AzyxTitleBar.isDesktop && !isControlsLocked.value)
+            ValueListenableBuilder<bool>(
+              valueListenable: AzyxTitleBar.isFullScreen,
+              builder: (_, fullscreen, __) => _playerIconButton(
+                context: context,
+                onPressed: toggleDesktopFullScreen,
+                icon: fullscreen
+                    ? Icons.fullscreen_exit_rounded
+                    : Icons.fullscreen_rounded,
+                size: 21,
               ),
             ),
         ],
@@ -1375,7 +1746,7 @@ class WatchController extends GetxController with WidgetsBindingObserver {
         ),
         const SizedBox(width: 28),
         Obx(
-          () => isBuffering.value
+          () => (!isPlayerReady.value || isBuffering.value)
               ? const SizedBox(
                   width: 64,
                   height: 64,
@@ -1384,7 +1755,7 @@ class WatchController extends GetxController with WidgetsBindingObserver {
               : Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: () => player.playOrPause(),
+                    onTap: togglePlayPause,
                     borderRadius: BorderRadius.circular(32),
                     child: Container(
                       width: 64,
@@ -1494,22 +1865,34 @@ class WatchController extends GetxController with WidgetsBindingObserver {
                     top: 0,
                     left: 0,
                     right: 0,
-                    child: Obx(
-                      () => isControlsLocked.value
-                          ? const SizedBox.shrink()
-                          : AnimatedOpacity(
-                              opacity: showControls.value ? 1.0 : 0.0,
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutCubic,
-                              child: AnimatedSlide(
-                                offset: showControls.value
-                                    ? Offset.zero
-                                    : const Offset(0, -0.15),
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: AzyxTitleBar.isFullScreen,
+                      builder: (_, fullscreen, child) {
+                        final topPad = (AzyxTitleBar.isDesktop && !fullscreen)
+                            ? 34.0
+                            : 0.0;
+                        return Padding(
+                          padding: EdgeInsets.only(top: topPad),
+                          child: child,
+                        );
+                      },
+                      child: Obx(
+                        () => isControlsLocked.value
+                            ? const SizedBox.shrink()
+                            : AnimatedOpacity(
+                                opacity: showControls.value ? 1.0 : 0.0,
                                 duration: const Duration(milliseconds: 220),
                                 curve: Curves.easeOutCubic,
-                                child: topControls(context),
+                                child: AnimatedSlide(
+                                  offset: showControls.value
+                                      ? Offset.zero
+                                      : const Offset(0, -0.15),
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                  child: topControls(context),
+                                ),
                               ),
-                            ),
+                      ),
                     ),
                   ),
                   Positioned.fill(
@@ -1914,8 +2297,71 @@ class WatchController extends GetxController with WidgetsBindingObserver {
     }
   }
 
+  void _initPip() async {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    if (!isNativePlayer) {
+      PipController.initialize();
+      PipController.onPlay = playMedia;
+      PipController.onPause = pauseMedia;
+      PipController.onForward = () {
+        final target = position.value + const Duration(seconds: 30);
+        seekTo(target < totalDuration.value ? target : totalDuration.value);
+      };
+      PipController.onBackward = () {
+        final target = position.value - const Duration(seconds: 30);
+        seekTo(target > Duration.zero ? target : Duration.zero);
+      };
+      PipController.onPipModeChanged = (active) => isPipMode.value = active;
+      await PipController.setAutoEnter(enabled: true);
+      isPipAvailable.value = await PipController.isAvailable;
+    }
+  }
+
+  Future<void> enterPip() async {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    if (isNativePlayer && nativeController != null) {
+      isPipMode.value = true;
+      final entered = await nativeController!.enterPictureInPicture();
+      if (!entered) {
+        isPipMode.value = false;
+      }
+      return;
+    }
+    final ratio = _nativeAspectRatio.value;
+    final w = ratio > 0 ? (ratio * 100).round() : 16;
+    final h = ratio > 0 ? 100 : 9;
+    final entered = await PipController.enter(aspectWidth: w, aspectHeight: h);
+    if (entered) {
+      isPipMode.value = true;
+    }
+  }
+
+  Future<void> toggleDesktopFullScreen() async {
+    if (!AzyxTitleBar.isDesktop) return;
+    await AzyxTitleBar.setFullScreen(!AzyxTitleBar.isFullScreen.value);
+  }
+
   @override
   void onClose() {
+    _titleBarWorker?.dispose();
+    _titleBarWorker = null;
+    if (AzyxTitleBar.isDesktop) {
+      AzyxTitleBar.isHiddenInPlayer.value = false;
+      if (AzyxTitleBar.isFullScreen.value) {
+        AzyxTitleBar.setFullScreen(false);
+      }
+    }
+    if (!isNativePlayer && (Platform.isAndroid || Platform.isIOS)) {
+      PipController.setAutoEnter(enabled: false);
+      PipController.onPlay = null;
+      PipController.onPause = null;
+      PipController.onForward = null;
+      PipController.onBackward = null;
+      PipController.onPipModeChanged = null;
+    }
+    if (Get.isRegistered<DiscordRPCController>()) {
+      DiscordRPCController.instance.updateBrowsingPresence();
+    }
     WidgetsBinding.instance.removeObserver(this);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     SystemChrome.setPreferredOrientations([
@@ -1928,8 +2374,16 @@ class WatchController extends GetxController with WidgetsBindingObserver {
     _accelerometerSub = null;
     _heartbeatTimer?.cancel();
     _heartbeatTimer = null;
+    for (final sub in _nativeSubs) {
+      sub.cancel();
+    }
+    _nativeSubs.clear();
     if (isPlayerReady.value) {
-      player.dispose();
+      if (isNativePlayer) {
+        nativeController?.dispose();
+      } else {
+        player.dispose();
+      }
     }
     localHistoryEntry();
     updateTimer?.cancel();
