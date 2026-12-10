@@ -249,16 +249,31 @@ class DesktopSidebar extends StatelessWidget {
                             borderRadius: BorderRadius.circular(10),
                             child: Image.asset(
                               'assets/images/icon.jpg',
-                              width: 34,
-                              height: 34,
+                              width: 32,
+                              height: 32,
                               fit: BoxFit.cover,
                             ),
                           ),
                           const SizedBox(width: 10),
-                          Image.asset(
-                            'assets/images/sticker.png',
-                            height: 26,
-                            fit: BoxFit.contain,
+                          RichText(
+                            text: TextSpan(
+                              style: TextStyle(
+                                fontFamily: 'Poppins-Bold',
+                                fontSize: 21,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.5,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                              children: [
+                                const TextSpan(text: 'Azy'),
+                                TextSpan(
+                                  text: 'X',
+                                  style: TextStyle(
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       )

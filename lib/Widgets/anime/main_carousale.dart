@@ -1,16 +1,11 @@
-import 'dart:async';
 import 'dart:math' as math;
-
-import 'package:azyx/Controllers/ui_setting_controller.dart';
 import 'package:azyx/Models/carousale_data.dart';
 import 'package:azyx/Models/media.dart';
 import 'package:azyx/Screens/Anime/Details/anime_details_screen.dart';
 import 'package:azyx/Screens/Manga/Details/manga_details_screen.dart';
-import 'package:azyx/Widgets/common/shimmer_effect.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
 import 'package:loading_indicator_m3e/loading_indicator_m3e.dart';
 
 class MainCarousale extends StatefulWidget {
@@ -22,21 +17,23 @@ class MainCarousale extends StatefulWidget {
   State<MainCarousale> createState() => _MainCarousaleState();
 }
 
-class _MainCarousaleState extends State<MainCarousale> {
+class _MainCarousaleState extends State<MainCarousale>
+    with SingleTickerProviderStateMixin {
   late PageController _mobileController;
   late PageController _desktopController;
-  Timer? _autoPlayTimer;
+  late AnimationController _progressController;
   int _currentIndex = 0;
   double _pageDelta = 0;
+  bool _isPaused = false;
 
   @override
   void initState() {
     super.initState();
-    final initialPage = widget.data.isNotEmpty ? widget.data.length ~/ 2 : 0;
+    final initialPage = 0;
     _currentIndex = initialPage;
     _pageDelta = initialPage.toDouble();
     _mobileController = PageController(
-      viewportFraction: 0.9,
+      viewportFraction: 0.54,
       initialPage: initialPage,
     );
     _desktopController = PageController(
@@ -44,190 +41,390 @@ class _MainCarousaleState extends State<MainCarousale> {
       initialPage: initialPage,
     );
     _mobileController.addListener(_onMobileScroll);
-    _startAutoPlay();
+    _progressController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 6),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && !_isPaused && mounted) {
+          _goToSlide((_currentIndex + 1) % widget.data.length);
+        }
+      });
+    if (widget.data.length > 1) {
+      _progressController.forward(from: 0);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant MainCarousale oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.data.length != oldWidget.data.length) {
+      if (_currentIndex >= widget.data.length) {
+        _currentIndex = 0;
+        _pageDelta = 0;
+      }
+      if (widget.data.length > 1 && !_isPaused) {
+        _progressController.forward(from: 0);
+      } else {
+        _progressController.stop();
+      }
+    }
   }
 
   void _onMobileScroll() {
     if (!_mobileController.hasClients) return;
     final page = _mobileController.page ?? 0;
-    setState(() {
-      _pageDelta = page;
-    });
+    if ((page - _pageDelta).abs() > 0.001) {
+      setState(() => _pageDelta = page);
+    }
   }
 
-  void _startAutoPlay() {
-    _autoPlayTimer?.cancel();
-    if (widget.data.length <= 1) return;
-    _autoPlayTimer = Timer.periodic(const Duration(seconds: 6), (_) {
-      if (!mounted) return;
-      final next = (_currentIndex + 1) % widget.data.length;
-      if (_desktopController.hasClients) {
-        _desktopController.animateToPage(
-          next,
-          duration: const Duration(milliseconds: 650),
-          curve: Curves.easeInOutCubic,
-        );
-      }
-      if (_mobileController.hasClients) {
-        _mobileController.animateToPage(
-          next,
-          duration: const Duration(milliseconds: 650),
-          curve: Curves.easeInOutCubic,
-        );
-      }
-    });
+  void _goToSlide(int index) {
+    if (widget.data.isEmpty) return;
+    final target = ((index % widget.data.length) + widget.data.length) %
+        widget.data.length;
+    setState(() => _currentIndex = target);
+    if (_desktopController.hasClients) {
+      _desktopController.animateToPage(
+        target,
+        duration: const Duration(milliseconds: 550),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    if (_mobileController.hasClients) {
+      _mobileController.animateToPage(
+        target,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    if (!_isPaused && widget.data.length > 1) {
+      _progressController.forward(from: 0);
+    } else {
+      _progressController.value = 0;
+    }
   }
 
-  void _stopAutoPlay() => _autoPlayTimer?.cancel();
+  void _togglePause() {
+    setState(() => _isPaused = !_isPaused);
+    if (_isPaused) {
+      _progressController.stop();
+    } else if (widget.data.length > 1) {
+      _progressController.forward();
+    }
+  }
 
   @override
   void dispose() {
-    _autoPlayTimer?.cancel();
+    _progressController.dispose();
     _mobileController.removeListener(_onMobileScroll);
     _mobileController.dispose();
     _desktopController.dispose();
     super.dispose();
   }
 
+  double _parseRating(String? r) {
+    if (r == null || r.isEmpty) return 0;
+    return double.tryParse(r.trim()) ?? 0;
+  }
+
+  String _cleanSummary(String? raw) {
+    if (raw == null || raw.isEmpty) return '';
+    return raw
+        .replaceAll(RegExp(r'<[^>]*>'), ' ')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&amp;', '&')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  String _formatStatus(String? raw) {
+    if (raw == null || raw.isEmpty) return 'Airing';
+    final lower = raw.trim().toLowerCase().replaceAll('_', ' ');
+    return lower[0].toUpperCase() + lower.substring(1);
+  }
+
+  void _navigateToDetails(Media anime) {
+    HapticFeedback.lightImpact();
+    _progressController.stop();
+    final resume = () {
+      if (mounted && !_isPaused && widget.data.length > 1) {
+        _progressController.forward();
+      }
+    };
+    if (widget.isManga) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MangaDetailsScreen(
+            smallMedia: CarousaleData(
+              id: anime.id ?? '',
+              image: anime.image ?? '',
+              title: anime.title ?? '',
+            ),
+            tagg: '${anime.id}MainCarousale',
+          ),
+        ),
+      ).then((_) => resume());
+    } else {
+      Navigator.push(
+        context,
+        AnimeDetailsScreen.route(
+          smallMedia: CarousaleData(
+            id: anime.id ?? '',
+            image: anime.image ?? '',
+            title: anime.title ?? '',
+          ),
+          tagg: '${anime.id}MainCarousale',
+        ),
+      ).then((_) => resume());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final width = MediaQuery.of(context).size.width;
+    final cs = Theme.of(context).colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width >= 950;
 
     if (widget.data.isEmpty) {
       return SizedBox(
-        height: isDesktop ? 380 : 200,
+        height: isDesktop ? 452 : 420,
         child: Center(
           child: SizedBox(
             width: 24,
             height: 24,
-            child: LoadingIndicatorM3E(color: colorScheme.primary),
+            child: LoadingIndicatorM3E(color: cs.primary),
           ),
         ),
       );
     }
 
-    if (isDesktop) {
-      return _buildDesktopCarousel(context, colorScheme);
-    }
-
-    return _buildMobileCarousel(context, colorScheme);
+    return isDesktop ? _buildDesktop(context, cs) : _buildMobile(context, cs);
   }
 
-  Widget _buildMobileCarousel(BuildContext context, ColorScheme colorScheme) {
-    return Column(
-      children: [
-        const SizedBox(height: 6),
-        SizedBox(
-          height: 195,
-          child: PageView.builder(
-            controller: _mobileController,
-            clipBehavior: Clip.none,
-            itemCount: widget.data.length,
-            onPageChanged: (i) {
-              _currentIndex = i;
-              setState(() {});
-            },
-            itemBuilder: (context, index) {
-              return _buildHeroCard(index);
-            },
-          ),
-        ),
-        if (widget.data.length > 1) ...[
-          const SizedBox(height: 10),
-          _SlideIndicator(
-            count: widget.data.length,
-            current: _currentIndex,
-            onTap: (i) {
-              _mobileController.animateToPage(
-                i,
-                duration: const Duration(milliseconds: 350),
-                curve: Curves.easeOutCubic,
-              );
-            },
-          ),
-        ],
-      ],
-    );
-  }
+  Widget _buildDesktop(BuildContext context, ColorScheme cs) {
+    final count = widget.data.length;
+    final queueCount = math.min(5, count);
+    final counterLabel =
+        '${(_currentIndex + 1).toString().padLeft(2, '0')} / ${count.toString().padLeft(2, '0')}';
 
-  Widget _buildDesktopCarousel(BuildContext context, ColorScheme colorScheme) {
-    return Container(
-      height: 380,
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainer.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.12),
-          width: 0.8,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Stack(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: SizedBox(
+        height: 452,
+        child: Row(
           children: [
-            PageView.builder(
-              controller: _desktopController,
-              itemCount: widget.data.length,
-              onPageChanged: (i) {
-                _currentIndex = i;
-                setState(() {});
-              },
-              itemBuilder: (context, index) {
-                return _buildDesktopSlideContent(context, index, colorScheme);
-              },
-            ),
-            Positioned(
-              left: 16,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: IconButton.filledTonal(
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-                  onPressed: () {
-                    final prev = (_currentIndex - 1 + widget.data.length) % widget.data.length;
-                    _desktopController.animateToPage(
-                      prev,
-                      duration: const Duration(milliseconds: 400),
-                      curve: Curves.easeOutCubic,
-                    );
-                  },
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.black.withValues(alpha: 0.45),
-                    foregroundColor: Colors.white,
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(32),
+                  border: Border.all(
+                    color: cs.outlineVariant.withValues(alpha: 0.16),
+                    width: 0.9,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(32),
+                  child: PageView.builder(
+                    controller: _desktopController,
+                    itemCount: count,
+                    onPageChanged: (i) {
+                      setState(() => _currentIndex = i);
+                      if (!_isPaused && count > 1) {
+                        _progressController.forward(from: 0);
+                      }
+                    },
+                    itemBuilder: (_, index) =>
+                        _buildDesktopSlide(context, index, cs),
                   ),
                 ),
               ),
             ),
-            Positioned(
-              right: 16,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: IconButton.filledTonal(
-                  icon: const Icon(Icons.arrow_forward_ios_rounded, size: 18),
-                  onPressed: () {
-                    final next = (_currentIndex + 1) % widget.data.length;
-                    _desktopController.animateToPage(
-                      next,
-                      duration: const Duration(milliseconds: 400),
-                      curve: Curves.easeOutCubic,
-                    );
-                  },
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.black.withValues(alpha: 0.45),
-                    foregroundColor: Colors.white,
-                  ),
+            const SizedBox(width: 20),
+            Container(
+              width: 340,
+              height: 452,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainer.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(32),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.14),
+                  width: 0.9,
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 28,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Up next',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          counterLabel,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const Spacer(),
+                        _CircleNavBtn(
+                          icon: Icons.chevron_left_rounded,
+                          onTap: () => _goToSlide(_currentIndex - 1),
+                        ),
+                        const SizedBox(width: 6),
+                        _CircleNavBtn(
+                          icon: Icons.chevron_right_rounded,
+                          onTap: () => _goToSlide(_currentIndex + 1),
+                        ),
+                        const SizedBox(width: 6),
+                        _CircleNavBtn(
+                          icon: _isPaused
+                              ? Icons.play_arrow_rounded
+                              : Icons.pause_rounded,
+                          onTap: _togglePause,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.separated(
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: queueCount,
+                      separatorBuilder: (_, __) => const SizedBox(height: 4),
+                      itemBuilder: (_, offset) {
+                        final idx = (_currentIndex + offset) % count;
+                        final item = widget.data[idx];
+                        final isCurrent = offset == 0;
+                        final statusLabel = _formatStatus(item.status);
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => _goToSlide(idx),
+                          child: Container(
+                            height: 74,
+                            padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
+                            decoration: BoxDecoration(
+                              color: isCurrent
+                                  ? cs.primary.withValues(alpha: 0.16)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(18),
+                              border: isCurrent
+                                  ? Border.all(
+                                      color: cs.primary.withValues(alpha: 0.32),
+                                      width: 0.9,
+                                    )
+                                  : null,
+                            ),
+                            child: Stack(
+                              children: [
+                                Row(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(11),
+                                      child: SizedBox(
+                                        width: 44,
+                                        height: 60,
+                                        child: _posterImage(item.image, cs),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 11),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            item.title ?? 'Unknown',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: cs.onSurface,
+                                              height: 1.25,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Row(
+                                            children: [
+                                              Container(
+                                                width: 6.5,
+                                                height: 6.5,
+                                                decoration: BoxDecoration(
+                                                  color: isCurrent
+                                                      ? cs.onSurfaceVariant
+                                                      : cs.primary,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  isCurrent
+                                                      ? 'Now showing · $statusLabel'
+                                                      : statusLabel,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    color: cs.onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (isCurrent)
+                                  Positioned(
+                                    left: 4,
+                                    right: 4,
+                                    bottom: 0,
+                                    child: AnimatedBuilder(
+                                      animation: _progressController,
+                                      builder: (_, __) => ClipRRect(
+                                        borderRadius: BorderRadius.circular(2),
+                                        child: LinearProgressIndicator(
+                                          value: _progressController.value,
+                                          minHeight: 2.5,
+                                          backgroundColor: cs.onSurface
+                                              .withValues(alpha: 0.14),
+                                          color: cs.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -236,326 +433,371 @@ class _MainCarousaleState extends State<MainCarousale> {
     );
   }
 
-  Widget _buildDesktopSlideContent(BuildContext context, int index, ColorScheme colorScheme) {
+  Widget _buildDesktopSlide(BuildContext context, int index, ColorScheme cs) {
     final anime = widget.data[index];
     final rating = _parseRating(anime.rating);
-    final eps = anime.episodes?.toString();
+    final summary = _cleanSummary(anime.description);
+    final statusLabel = _formatStatus(anime.status);
+    final bannerUrl =
+        (anime.bannerImage != null && anime.bannerImage!.isNotEmpty)
+        ? anime.bannerImage!
+        : (anime.image ?? '');
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        Positioned.fill(
-          child: CachedNetworkImage(
-            imageUrl: (anime.bannerImage != null && anime.bannerImage!.isNotEmpty)
-                ? anime.bannerImage!
-                : (anime.image ?? ''),
-            fit: BoxFit.cover,
-            errorWidget: (_, __, ___) => Container(
-              color: colorScheme.surfaceContainerHighest,
+        _posterImage(bannerUrl, cs),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                const Color(0xF0100C16),
+                const Color(0xC7100C16),
+                Colors.transparent,
+              ],
+              stops: const [0.0, 0.42, 0.8],
             ),
           ),
         ),
-        Positioned.fill(
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.bottomCenter,
-                end: Alignment.topCenter,
-                colors: [
-                  Colors.black.withValues(alpha: 0.94),
-                  Colors.black.withValues(alpha: 0.45),
-                  Colors.black.withValues(alpha: 0.15),
-                ],
-                stops: const [0.0, 0.5, 0.9],
-              ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: [Color(0xC2100C16), Colors.transparent],
+              stops: [0.0, 0.5],
             ),
           ),
         ),
-        Positioned.fill(
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Colors.black.withValues(alpha: 0.88),
-                  Colors.transparent,
-                ],
-                stops: const [0.0, 0.65],
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: colorScheme.primary.withValues(alpha: 0.4),
-                        width: 0.8,
+        Positioned(
+          left: 40,
+          right: 48,
+          bottom: 38,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    _SpotlightChip(label: 'Spotlight #${index + 1}'),
+                    if (rating > 0)
+                      _SpotlightChip(
+                        label: rating.toStringAsFixed(1),
+                        icon: Icons.star_rounded,
+                        accent: cs.primary,
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.local_fire_department_rounded,
-                          size: 14,
-                          color: colorScheme.primary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '#${(index % widget.data.length) + 1} Spotlight',
-                          style: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: colorScheme.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (anime.type != null && anime.type!.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        anime.type!.toUpperCase(),
-                        style: const TextStyle(
-                          fontFamily: 'Poppins',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  if (rating > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: Colors.amber.withValues(alpha: 0.4),
-                          width: 0.8,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.star_rounded,
-                            size: 14,
-                            color: Colors.amber,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            rating.toStringAsFixed(1),
-                            style: const TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.amber,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-              const Spacer(),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: Text(
+                    _SpotlightChip(label: statusLabel),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
                   anime.title ?? 'Unknown',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontFamily: 'Poppins-Bold',
-                    fontSize: 34,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 36,
+                    fontWeight: FontWeight.w800,
                     color: Colors.white,
-                    height: 1.15,
-                    letterSpacing: -0.5,
+                    height: 1.08,
+                    letterSpacing: -0.9,
                   ),
                 ),
-              ),
-              if (anime.description != null && anime.description!.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: Text(
-                    _cleanDescription(anime.description!),
+                if (summary.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    summary,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 14.5,
-                      color: Colors.white.withValues(alpha: 0.72),
-                      height: 1.45,
+                      fontSize: 14,
+                      height: 1.55,
+                      color: Colors.white.withValues(alpha: 0.82),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => _navigateToDetails(anime),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                      label: Text(
+                        widget.isManga ? 'Read now' : 'Watch now',
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: cs.primary,
+                        foregroundColor: cs.onPrimary,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 26,
+                          vertical: 15,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(25),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    OutlinedButton(
+                      onPressed: () => _navigateToDetails(anime),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.1),
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          width: 1,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 15,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(25),
+                        ),
+                      ),
+                      child: const Text(
+                        'Details',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMobile(BuildContext context, ColorScheme cs) {
+    final count = widget.data.length;
+    final active = widget.data[_currentIndex.clamp(0, count - 1)];
+    final dotCount = math.min(count, 5);
+    final activeDot = _currentIndex % dotCount;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 286,
+          child: PageView.builder(
+            controller: _mobileController,
+            clipBehavior: Clip.none,
+            itemCount: count,
+            onPageChanged: (i) {
+              setState(() => _currentIndex = i);
+              if (!_isPaused && count > 1) {
+                _progressController.forward(from: 0);
+              }
+            },
+            itemBuilder: (_, index) {
+              final anime = widget.data[index];
+              final delta = index - _pageDelta;
+              final absDelta = delta.abs().clamp(0.0, 1.0);
+              final scale = 1.0 - (0.14 * absDelta);
+              final tilt = (delta * 0.075).clamp(-0.085, 0.085);
+              final opacity = 1.0 - (0.38 * absDelta);
+              final rating = _parseRating(anime.rating);
+
+              return Transform.rotate(
+                angle: tilt,
+                child: Transform.scale(
+                  scale: scale,
+                  child: Opacity(
+                    opacity: opacity,
+                    child: Center(
+                      child: GestureDetector(
+                        onTap: () => _navigateToDetails(anime),
+                        child: Container(
+                          width: 198,
+                          height: 276,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              width: 1,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.48),
+                                blurRadius: 24,
+                                offset: const Offset(0, 12),
+                              ),
+                              if (absDelta < 0.3)
+                                BoxShadow(
+                                  color: cs.primary.withValues(alpha: 0.2),
+                                  blurRadius: 32,
+                                  spreadRadius: -8,
+                                ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(22),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                _posterImage(anime.image, cs),
+                                Positioned(
+                                  left: 9,
+                                  top: 9,
+                                  child: _SpotlightChip(
+                                    label: '#${index + 1}',
+                                  ),
+                                ),
+                                if (rating > 0)
+                                  Positioned(
+                                    right: 9,
+                                    top: 9,
+                                    child: _SpotlightChip(
+                                      label: rating.toStringAsFixed(1),
+                                      icon: Icons.star_rounded,
+                                      accent: cs.primary,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ],
-              const SizedBox(height: 14),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: cs.primary.withValues(alpha: 0.85),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _formatStatus(active.status),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                active.title ?? 'Unknown',
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Poppins-Bold',
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: cs.onSurface,
+                  height: 1.18,
+                  letterSpacing: -0.35,
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
-                  if (eps != null && eps.isNotEmpty) ...[
-                    Text(
-                      '$eps Episodes',
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.7),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _navigateToDetails(active),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 19),
+                      label: Text(
+                        widget.isManga ? 'Read now' : 'Watch now',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        '·',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.4),
-                          fontWeight: FontWeight.bold,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: cs.primary,
+                        foregroundColor: cs.onPrimary,
+                        elevation: 0,
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(22),
                         ),
                       ),
                     ),
-                  ],
-                  if (anime.status != null && anime.status!.isNotEmpty) ...[
-                    Text(
-                      anime.status!.toUpperCase(),
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(24),
-                    onTap: () => _navigateToDetails(anime),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: colorScheme.primary.withValues(alpha: 0.4),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            widget.isManga
-                                ? Icons.auto_stories_rounded
-                                : Icons.play_arrow_rounded,
-                            color: colorScheme.onPrimary,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            widget.isManga ? 'Read Now' : 'Watch Now',
-                            style: TextStyle(
-                              fontFamily: 'Poppins',
-                              color: colorScheme.onPrimary,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   InkWell(
-                    borderRadius: BorderRadius.circular(24),
-                    onTap: () => _navigateToDetails(anime),
+                    onTap: () => _navigateToDetails(active),
+                    borderRadius: BorderRadius.circular(22),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(24),
+                        color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                        shape: BoxShape.circle,
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          width: 0.8,
+                          color: cs.outlineVariant.withValues(alpha: 0.22),
+                          width: 0.9,
                         ),
                       ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.info_outline_rounded,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            'Details',
-                            style: TextStyle(
-                              fontFamily: 'Poppins',
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.info_outline_rounded,
+                        color: cs.onSurface,
+                        size: 20,
                       ),
                     ),
                   ),
-                  const Spacer(),
-                  _SlideIndicator(
-                    count: widget.data.length,
-                    current: _currentIndex,
-                    onTap: (i) {
-                      _desktopController.animateToPage(
-                        i,
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeOutCubic,
-                      );
-                    },
-                  ),
                 ],
               ),
+              if (count > 1) ...[
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(dotCount, (i) {
+                    final isSelected = i == activeDot;
+                    return GestureDetector(
+                      onTap: () => _goToSlide(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                        width: isSelected ? 20 : 6,
+                        height: 5,
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? cs.primary
+                              : cs.onSurface.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
             ],
           ),
         ),
@@ -563,372 +805,94 @@ class _MainCarousaleState extends State<MainCarousale> {
     );
   }
 
-  String _cleanDescription(String htmlText) {
-    return htmlText
-        .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), ' ')
-        .replaceAll(RegExp(r'~!.*?!~', dotAll: true), '')
-        .replaceAll(RegExp(r'<[^>]+>'), '')
-        .trim();
-  }
-
-  double _parseRating(String? r) {
-    if (r == null || r.isEmpty || r == "N/A") return 0;
-    try {
-      if (r.contains('%')) {
-        return double.parse(r.replaceAll('%', '').trim()) / 20;
-      }
-      return (double.parse(r) / 2).clamp(0.0, 5.0);
-    } catch (_) {
-      return 0;
+  Widget _posterImage(String? url, ColorScheme cs) {
+    if (url == null || url.isEmpty) {
+      return Container(
+        color: cs.surfaceContainerHighest,
+        alignment: Alignment.center,
+        child: Icon(Icons.movie_rounded, color: cs.onSurfaceVariant, size: 32),
+      );
     }
-  }
-
-  Widget _buildHeroCard(int index) {
-    final anime = widget.data[index];
-    double diff = (index - _pageDelta);
-    double absDiff = diff.abs().clamp(0.0, 1.0);
-
-    double scale = 1.0 - (absDiff * 0.04);
-    double cardOpacity = 1.0 - (absDiff * 0.2);
-
-    return Transform.scale(
-      scale: scale,
-      child: Opacity(
-        opacity: cardOpacity.clamp(0.0, 1.0),
-        child: _HeroCardContent(
-          anime: anime,
-          isManga: widget.isManga,
-          index: index,
-          onTap: () => _navigateToDetails(anime),
-        ),
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.cover,
+      errorWidget: (_, __, ___) => Container(
+        color: cs.surfaceContainerHighest,
+        alignment: Alignment.center,
+        child: Icon(Icons.movie_rounded, color: cs.onSurfaceVariant, size: 32),
       ),
     );
   }
+}
 
-  void _navigateToDetails(Media anime) {
-    HapticFeedback.lightImpact();
-    _stopAutoPlay();
-    if (widget.isManga) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => MangaDetailsScreen(
-            smallMedia: CarousaleData(
-              id: anime.id!,
-              image: anime.image!,
-              title: anime.title!,
+class _SpotlightChip extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final Color? accent;
+
+  const _SpotlightChip({required this.label, this.icon, this.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 11),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.56),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.16),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13.5, color: accent ?? Colors.white),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: accent ?? Colors.white,
+              height: 1.0,
             ),
-            tagg: "${anime.id}MainCarousale",
           ),
-        ),
-      ).then((_) => _startAutoPlay());
-    } else {
-      Navigator.push(
-        context,
-        AnimeDetailsScreen.route(
-          smallMedia: CarousaleData(
-            id: anime.id!,
-            image: anime.image!,
-            title: anime.title!,
-          ),
-          tagg: "${anime.id}MainCarousale",
-        ),
-      ).then((_) => _startAutoPlay());
-    }
+        ],
+      ),
+    );
   }
 }
 
-class _HeroCardContent extends StatelessWidget {
-  final Media anime;
-  final bool isManga;
-  final int index;
+class _CircleNavBtn extends StatelessWidget {
+  final IconData icon;
   final VoidCallback onTap;
 
-  const _HeroCardContent({
-    required this.anime,
-    required this.isManga,
-    required this.index,
-    required this.onTap,
-  });
+  const _CircleNavBtn({required this.icon, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final bgUrl = (anime.bannerImage != null && anime.bannerImage!.isNotEmpty)
-        ? anime.bannerImage!
-        : (anime.image ?? '');
-
-    final rating = _parseRating(anime.rating);
-
-    return Obx(() {
-      final rMult = uiSettingController.radiusMultiplier;
-      final cardRadius = (18.0 * rMult).clamp(4.0, 36.0);
-
-      return GestureDetector(
-        onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(cardRadius),
-            border: Border.all(
-              color: colorScheme.outline.withOpacity(0.12),
-              width: 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.28),
-                blurRadius: 14,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(cardRadius),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CachedNetworkImage(
-                  imageUrl: bgUrl,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  placeholder: (_, __) => Container(
-                    color: colorScheme.surfaceContainerHighest,
-                    child: const ShimmerEffect(
-                      height: 195,
-                      width: double.infinity,
-                    ),
-                  ),
-                  errorWidget: (_, __, ___) =>
-                      Container(color: colorScheme.surfaceContainerHighest),
-                ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [
-                      Colors.black.withOpacity(0.92),
-                      Colors.black.withOpacity(0.7),
-                      Colors.black.withOpacity(0.15),
-                    ],
-                    stops: const [0.0, 0.5, 1.0],
-                  ),
-                ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      Colors.black.withOpacity(0.85),
-                      Colors.transparent,
-                    ],
-                    stops: const [0.0, 0.6],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primary,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            "#${index + 1} SPOTLIGHT",
-                            style: TextStyle(
-                              color: colorScheme.onPrimary,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                        ),
-                        if (rating > 0) ...[const SizedBox(width: 6)],
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      anime.title ?? "Unknown",
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        if (anime.type != null && anime.type!.isNotEmpty) ...[
-                          Text(
-                            anime.type!.toUpperCase(),
-                            style: TextStyle(
-                              color: Colors.white.withOpacity(0.75),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          _buildDot(),
-                        ],
-                        if (anime.episodes != null && anime.episodes! > 0) ...[
-                          Text(
-                            isManga
-                                ? "${anime.episodes} Chapters"
-                                : "${anime.episodes} Episodes",
-                            style: TextStyle(
-                              color: Colors.white.withOpacity(0.75),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          _buildDot(),
-                        ],
-                        if (anime.status != null &&
-                            anime.status!.isNotEmpty) ...[
-                          Flexible(
-                            child: Text(
-                              anime.status!.toUpperCase(),
-                              style: TextStyle(
-                                color: colorScheme.primary,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primary,
-                            borderRadius: BorderRadius.circular(24),
-                            boxShadow: [
-                              BoxShadow(
-                                color: colorScheme.primary.withOpacity(0.4),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isManga
-                                    ? Icons.auto_stories_rounded
-                                    : Icons.play_arrow_rounded,
-                                color: colorScheme.onPrimary,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                isManga ? "Read Now" : "Watch Now",
-                                style: TextStyle(
-                                  color: colorScheme.onPrimary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: cs.outlineVariant.withValues(alpha: 0.18),
+            width: 0.8,
           ),
         ),
+        alignment: Alignment.center,
+        child: Icon(icon, size: 18, color: cs.onSurface),
       ),
-    );
-  });
-  }
-
-  Widget _buildDot() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5),
-      child: Text(
-        "•",
-        style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 8),
-      ),
-    );
-  }
-
-  double _parseRating(String? r) {
-    if (r == null || r.isEmpty || r == "N/A") return 0;
-    try {
-      if (r.contains('%')) {
-        return double.parse(r.replaceAll('%', '').trim()) / 20;
-      }
-      return (double.parse(r) / 2).clamp(0.0, 5.0);
-    } catch (_) {
-      return 0;
-    }
-  }
-}
-
-class _SlideIndicator extends StatelessWidget {
-  final int count;
-  final int current;
-  final Function(int) onTap;
-
-  const _SlideIndicator({
-    required this.count,
-    required this.current,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final visible = math.min(count, 7);
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(visible, (i) {
-        final active = i == current % visible;
-        return GestureDetector(
-          onTap: () => onTap(i),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeInOut,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            height: 4,
-            width: active ? 16 : 4,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(2),
-              color: active
-                  ? colorScheme.primary
-                  : colorScheme.onSurface.withOpacity(0.2),
-            ),
-          ),
-        );
-      }),
     );
   }
 }
