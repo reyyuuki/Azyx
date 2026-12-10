@@ -1,7 +1,7 @@
 import 'package:azyx/Database/isar_models/anime_details_data.dart';
 import 'package:azyx/Screens/Anime/Details/tokens/az_tokens.dart';
 import 'package:azyx/Screens/Anime/Details/tokens/az_tones.dart';
-import 'package:azyx/Screens/Search/search_screen.dart';
+import 'package:azyx/Screens/search/search_screen.dart';
 import 'package:flutter/material.dart';
 
 class TagsSection extends StatefulWidget {
