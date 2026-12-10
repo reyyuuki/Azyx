@@ -560,7 +560,9 @@ class ListAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return AppBar(
+    return Padding(
+      padding: EdgeInsets.only(top: AzyxTitleBar.isDesktop ? 42.0 : 0.0),
+      child: AppBar(
       backgroundColor: Colors.transparent,
       leading: GestureDetector(
         onTap: () => Get.back(),
@@ -600,9 +602,12 @@ class ListAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         ],
       ),
+    ),
     );
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => Size.fromHeight(
+    kToolbarHeight + (AzyxTitleBar.isDesktop ? 42.0 : 0.0),
+  );
 }

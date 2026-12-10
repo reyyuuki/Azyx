@@ -33,10 +33,22 @@ class UpdateNotifier extends GetxController {
   }
 
   static bool _isNewerVersion(String latest, String current) {
-    final cleanLatest = latest.replaceFirst(RegExp(r'^[vV]'), '').split('-').first;
-    final cleanCurrent = current.replaceFirst(RegExp(r'^[vV]'), '').split('-').first;
-    final latestParts = cleanLatest.split('.').map((e) => int.tryParse(e) ?? 0).toList();
-    final currentParts = cleanCurrent.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    final cleanLatest = latest
+        .replaceFirst(RegExp(r'^[vV]'), '')
+        .split('-')
+        .first;
+    final cleanCurrent = current
+        .replaceFirst(RegExp(r'^[vV]'), '')
+        .split('-')
+        .first;
+    final latestParts = cleanLatest
+        .split('.')
+        .map((e) => int.tryParse(e) ?? 0)
+        .toList();
+    final currentParts = cleanCurrent
+        .split('.')
+        .map((e) => int.tryParse(e) ?? 0)
+        .toList();
     final len = latestParts.length > currentParts.length
         ? latestParts.length
         : currentParts.length;
@@ -122,148 +134,196 @@ class UpdateNotifier extends GetxController {
     String changelog,
     String name,
   ) {
-    final colors = Theme.of(context).colorScheme;
+    final cs = Theme.of(context).colorScheme;
+    final versionLabel = name.isNotEmpty ? name : 'New Release';
+    final cleanChangelog = changelog.trim().isNotEmpty
+        ? changelog.trim()
+        : 'Performance improvements and bug fixes.';
 
     AzyxBottomSheet.show(
       context,
-      maxHeightFactor: 0.72,
+      maxHeightFactor: 0.7,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: colors.primary.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            Icons.system_update_rounded,
-                            color: colors.primary,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const AzyXText(
-                                text: 'App Update Available',
-                                fontVariant: FontVariant.bold,
-                                fontSize: 18,
-                              ),
-                              const SizedBox(height: 2),
-                              AzyXText(
-                                text: name.isNotEmpty
-                                    ? name
-                                    : 'New Version Released',
-                                fontSize: 13,
-                                fontVariant: FontVariant.bold,
-                                color: colors.primary,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const AzyXText(
-                      text: "WHAT'S NEW",
-                      fontSize: 11,
-                      fontVariant: FontVariant.bold,
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerHighest.withOpacity(
-                            0.35,
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: colors.outline.withOpacity(0.08),
-                          ),
-                        ),
-                        child: SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          child: MarkdownBody(
-                            data: changelog.isNotEmpty
-                                ? changelog
-                                : 'A new update for AzyX is available with performance improvements and bug fixes.',
-                            styleSheet: MarkdownStyleSheet(
-                              p: TextStyle(
-                                fontSize: 13,
-                                color: colors.onSurfaceVariant,
-                              ),
-                              h1: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: colors.onSurface,
-                              ),
-                              h2: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: colors.onSurface,
-                              ),
-                              listBullet: TextStyle(color: colors.primary),
-                            ),
-                          ),
-                        ),
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: Image.asset(
+                  'assets/images/icon.jpg',
+                  width: 38,
+                  height: 38,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Update Available',
+                      style: TextStyle(
+                        fontFamily: 'Poppins-Bold',
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
+                        height: 1.15,
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextButton(
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 13),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            onPressed: () => Navigator.pop(context),
-                            child: AzyXText(
-                              text: 'Later',
-                              color: colors.onSurfaceVariant,
-                              fontVariant: FontVariant.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 2,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: colors.primary,
-                              foregroundColor: colors.onPrimary,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 13),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            onPressed: () {
-                              launchUrl(
-                                Uri.parse(
-                                  'https://github.com/reyyuuki/AzyX/releases/latest',
-                                ),
-                              );
-                            },
-                            child: const AzyXText(
-                              text: 'Update Now',
-                              fontVariant: FontVariant.bold,
-                            ),
-                          ),
-                        ),
-                      ],
+                    const SizedBox(height: 2),
+                    Text(
+                      'A new version of AzyX is ready',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: cs.primary.withValues(alpha: 0.32),
+                    width: 0.8,
+                  ),
+                ),
+                child: Text(
+                  versionLabel,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: cs.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Flexible(
+            child: Container(
+              decoration: BoxDecoration(
+                color: cs.surface.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.14),
+                  width: 0.8,
+                ),
+              ),
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white, Colors.white, Colors.transparent],
+                  stops: [0.0, 0.9, 1.0],
+                ).createShader(bounds),
+                blendMode: BlendMode.dstIn,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 22),
+                  child: MarkdownBody(
+                    data: cleanChangelog,
+                    styleSheet: MarkdownStyleSheet(
+                      p: TextStyle(
+                        fontSize: 13,
+                        height: 1.5,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      h1: TextStyle(
+                        fontFamily: 'Poppins-Bold',
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
+                      ),
+                      h2: TextStyle(
+                        fontFamily: 'Poppins-Bold',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
+                      ),
+                      h3: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
+                      listBullet: TextStyle(color: cs.primary, fontSize: 13),
+                      listIndent: 14,
+                      blockSpacing: 10,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: cs.onSurfaceVariant,
+                    side: BorderSide(
+                      color: cs.outlineVariant.withValues(alpha: 0.28),
+                      width: 0.9,
+                    ),
+                    minimumSize: const Size.fromHeight(46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text(
+                    'Later',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: cs.primary,
+                    foregroundColor: cs.onPrimary,
+                    elevation: 0,
+                    minimumSize: const Size.fromHeight(46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: () {
+                    launchUrl(
+                      Uri.parse(
+                        'https://github.com/reyyuuki/AzyX/releases/latest',
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  label: const Text(
+                    'Update Now',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

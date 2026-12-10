@@ -6,6 +6,7 @@ import 'package:azyx/Widgets/AzyXWidgets/azyx_dialog.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
+import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -49,7 +50,9 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
 
     return Scaffold(
       body: AzyXGradientContainer(
-        child: CustomScrollView(
+        child: Padding(
+          padding: EdgeInsets.only(top: AzyxTitleBar.isDesktop ? 42.0 : 0.0),
+          child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
             SliverAppBar(
@@ -247,6 +250,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

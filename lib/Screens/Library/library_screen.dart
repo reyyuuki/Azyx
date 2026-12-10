@@ -16,6 +16,7 @@ import 'package:azyx/Screens/History/history_screen.dart' as azyx_history;
 import 'package:azyx/Screens/Library/manage_library_screen.dart';
 import 'package:azyx/Screens/Manga/Details/manga_details_screen.dart';
 import 'package:azyx/Screens/Manga/Read/view/read.dart';
+import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -172,7 +173,9 @@ class _LibraryScreenState extends State<LibraryScreen>
       body: AzyXGradientContainer(
         child: SafeArea(
           bottom: false,
-          child: StreamBuilder<List<Category>>(
+          child: Padding(
+            padding: EdgeInsets.only(top: AzyxTitleBar.isDesktop ? 42.0 : 0.0),
+            child: StreamBuilder<List<Category>>(
             stream: _contentType == LibraryContentType.anime
                 ? offlineController.getAnimeCategories()
                 : offlineController.getMangaCategoriesStream(),
@@ -239,6 +242,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                 },
               );
             },
+          ),
           ),
         ),
       ),

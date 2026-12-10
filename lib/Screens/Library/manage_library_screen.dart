@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:azyx/Controllers/offline_controller.dart';
 import 'package:azyx/Database/isar_models/category.dart';
 import 'package:azyx/Database/isar_models/offline_item.dart';
+import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -331,7 +332,13 @@ class _ManageLibraryScreenState extends State<ManageLibraryScreen>
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: cs.surface,
-      appBar: AppBar(
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(
+          kToolbarHeight + 48 + (AzyxTitleBar.isDesktop ? 42.0 : 0.0),
+        ),
+        child: Padding(
+          padding: EdgeInsets.only(top: AzyxTitleBar.isDesktop ? 42.0 : 0.0),
+          child: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
@@ -366,6 +373,8 @@ class _ManageLibraryScreenState extends State<ManageLibraryScreen>
             Tab(text: 'Categories'),
             Tab(text: 'Items'),
           ],
+        ),
+      ),
         ),
       ),
       body: TabBarView(

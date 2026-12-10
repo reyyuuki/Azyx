@@ -112,50 +112,65 @@ class HeroSection extends StatelessWidget {
         .take(4)
         .join(' · ');
 
-    final statsRow = hasStatsData
-        ? Row(
+    AzRanking? ratedRanking;
+    AzRanking? popularRanking;
+    for (final r in allTimeRankings) {
+      final type = r.type?.toUpperCase() ?? '';
+      if (type == 'RATED' && ratedRanking == null) {
+        ratedRanking = r;
+      } else if (popularRanking == null) {
+        popularRanking = r;
+      }
+    }
+    ratedRanking ??= allTimeRankings.isNotEmpty ? allTimeRankings.first : null;
+    if (popularRanking == ratedRanking && allTimeRankings.length > 1) {
+      popularRanking = allTimeRankings[1];
+    }
+
+    final favLabel =
+        (media.favourites != null && media.favourites! > 0) ||
+            (media.popularity != null && media.popularity! > 0)
+        ? (favCount.isNotEmpty ? favCount : '—')
+        : '—';
+
+    final statsRow = isLoading && !hasStatsData
+        ? const _PlaceholderStatsRow()
+        : Row(
             mainAxisAlignment: isNarrow
-                ? MainAxisAlignment.spaceAround
+                ? MainAxisAlignment.spaceEvenly
                 : MainAxisAlignment.start,
             children: [
-              ...allTimeRankings.map(
-                (r) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _RankingStat(ranking: r, isCompact: isNarrow),
-                    SizedBox(width: isNarrow ? 8.0 : 20.0),
-                    _buildDivider(
-                      colorScheme,
-                      height: isNarrow ? 32.0 : 38.0,
-                    ),
-                    SizedBox(width: isNarrow ? 8.0 : 20.0),
-                  ],
-                ),
+              _StatValueColumn(
+                value: ratedRanking?.rank != null ? '#${ratedRanking!.rank}' : '—',
+                label: 'Rated',
+                isCompact: isNarrow,
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    favCount.isNotEmpty ? favCount : '0',
-                    style: isNarrow
-                        ? const TextStyle(
-                            fontFamily: 'Poppins-Bold',
-                            fontSize: 21.0,
-                            fontWeight: FontWeight.w700,
-                            height: 1.1,
-                          )
-                        : AzTokens.statNumber(context).copyWith(fontSize: 26.0),
-                  ),
-                  Text(
-                    'Favourites',
-                    style: AzTokens.statCaption(context).copyWith(fontSize: 12.5),
-                  ),
-                ],
+              SizedBox(width: isNarrow ? 10.0 : 20.0),
+              _buildDivider(
+                colorScheme,
+                height: isNarrow ? 32.0 : 38.0,
+              ),
+              SizedBox(width: isNarrow ? 10.0 : 20.0),
+              _StatValueColumn(
+                value: popularRanking?.rank != null
+                    ? '#${popularRanking!.rank}'
+                    : '—',
+                label: 'Popular',
+                isCompact: isNarrow,
+              ),
+              SizedBox(width: isNarrow ? 10.0 : 20.0),
+              _buildDivider(
+                colorScheme,
+                height: isNarrow ? 32.0 : 38.0,
+              ),
+              SizedBox(width: isNarrow ? 10.0 : 20.0),
+              _StatValueColumn(
+                value: favLabel,
+                label: 'Favourites',
+                isCompact: isNarrow,
               ),
             ],
-          )
-        : (isLoading ? const _PlaceholderStatsRow() : const SizedBox.shrink());
+          );
 
     final infoColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -648,42 +663,38 @@ class _CoverArt extends StatelessWidget {
   }
 }
 
-class _RankingStat extends StatelessWidget {
-  final AzRanking ranking;
+class _StatValueColumn extends StatelessWidget {
+  final String value;
+  final String label;
   final bool isCompact;
 
-  const _RankingStat({required this.ranking, this.isCompact = false});
+  const _StatValueColumn({
+    required this.value,
+    required this.label,
+    this.isCompact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final isRated = ranking.type?.toUpperCase() == 'RATED';
-    final label = isRated ? 'Top rated' : 'Most popular';
-
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment:
+          isCompact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          '#${ranking.rank}',
+          value,
           style: isCompact
               ? const TextStyle(
                   fontFamily: 'Poppins-Bold',
-                  fontSize: 16.0,
+                  fontSize: 20.0,
                   fontWeight: FontWeight.w700,
                   height: 1.1,
                 )
-              : AzTokens.statNumber(context),
+              : AzTokens.statNumber(context).copyWith(fontSize: 26.0),
         ),
         Text(
           label,
-          style: isCompact
-              ? TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 11.0,
-                  fontWeight: FontWeight.w400,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                )
-              : AzTokens.statCaption(context),
+          style: AzTokens.statCaption(context).copyWith(fontSize: 12.0),
         ),
       ],
     );

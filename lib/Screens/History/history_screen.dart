@@ -12,6 +12,7 @@ import 'package:azyx/Screens/Manga/Read/view/read.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_dialog.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
+import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -165,7 +166,9 @@ class _HistoryScreenState extends State<HistoryScreen>
       body: AzyXGradientContainer(
         child: SafeArea(
           bottom: false,
-          child: Column(
+          child: Padding(
+            padding: EdgeInsets.only(top: AzyxTitleBar.isDesktop ? 42.0 : 0.0),
+            child: Column(
             children: [
               _buildTopBar(cs),
               _buildTabBar(cs),
@@ -195,6 +198,7 @@ class _HistoryScreenState extends State<HistoryScreen>
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),
