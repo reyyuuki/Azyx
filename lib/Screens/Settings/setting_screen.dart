@@ -10,11 +10,13 @@ import 'package:azyx/Screens/Settings/Pages/subtitle_settings.dart';
 import 'package:azyx/Screens/Settings/Pages/theme_setting.dart';
 import 'package:azyx/Screens/Settings/Pages/ui_settings.dart';
 import 'package:azyx/Screens/Settings/sub_settings/settings_discord.dart';
+import 'package:azyx/Screens/Settings/sub_settings/settings_logs.dart';
 import 'package:azyx/Extensions/plugin_manager.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_bottom_sheet.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_dialog.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
+import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
 import 'package:azyx/main.dart';
 import 'package:flutter/material.dart';
@@ -280,6 +282,33 @@ class _SettingScreenState extends State<SettingScreen> {
       ),
       SettingItemData(
         section: "SYSTEM & UPDATES",
+        title: "Logs & Diagnostics",
+        subtitle: "Inspect, copy, and share application logs",
+        icon: Icons.receipt_long_rounded,
+        iconColor: (theme) => theme.colorScheme.primary,
+        onTap: (ctx) {
+          Navigator.push(
+            ctx,
+            PageRouteBuilder(
+              transitionDuration: const Duration(milliseconds: 300),
+              transitionsBuilder: (ctx, animation, _, child) {
+                return SlideTransition(
+                  position: animation.drive(
+                    Tween(
+                      begin: const Offset(1, 0),
+                      end: Offset.zero,
+                    ).chain(CurveTween(curve: Curves.easeOutCubic)),
+                  ),
+                  child: child,
+                );
+              },
+              pageBuilder: (_, __, ___) => const SettingsLogs(),
+            ),
+          );
+        },
+      ),
+      SettingItemData(
+        section: "SYSTEM & UPDATES",
         title: "Check for Update",
         subtitle: "Check if a new version of AzyX is available",
         icon: Icons.system_update_outlined,
@@ -297,7 +326,12 @@ class _SettingScreenState extends State<SettingScreen> {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          AzyxTitleBar.isDesktop ? 46 : 8,
+          16,
+          12,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

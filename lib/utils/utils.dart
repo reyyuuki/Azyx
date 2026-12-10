@@ -1,11 +1,13 @@
 import 'dart:developer' as developer;
 import 'package:azyx/Widgets/Animation/drop_animation.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
+import 'package:azyx/utils/logger.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 class Utils {
   static void log(String message) {
     developer.log('[AzyX]: $message');
+    AzyxLogger.i(message, tag: 'AZYX');
   }
   static void showSnackBar(String title, String message) {
     azyxSnackBar(title, subtitle: message);
