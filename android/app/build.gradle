@@ -53,7 +53,10 @@ android {
         }
     }
 
-    packagingOptions {
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += [
                 'META-INF/DEPENDENCIES',

@@ -1,7 +1,7 @@
 name: azyx
 description: "AzyX"
-publish_to: "none"
-version: 2.7.0-beta
+publish_to: "https://github.com/reyyuuki/Azyx"
+version: 2.8.0-beta
 
 environment:
   sdk: ^3.8.1
