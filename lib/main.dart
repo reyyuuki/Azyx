@@ -31,6 +31,7 @@ import 'package:azyx/firebase_options.dart';
 import 'package:azyx/services/analytics_service.dart';
 import 'package:azyx/services/fcm_service.dart';
 import 'package:azyx/utils/deeplink.dart';
+import 'package:azyx/utils/logger.dart';
 import 'package:azyx/utils/register_protocol/register_protocol.dart';
 import 'package:azyx/utils/update_notifier.dart';
 import 'package:azyx/utils/utils.dart';
@@ -59,7 +60,10 @@ class MyCustomScrollBehavior extends MaterialScrollBehavior {
   };
 }
 
+List<String> _launchArgs = const [];
+
 void main(List<String> args) async {
+  _launchArgs = args;
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
@@ -112,6 +116,7 @@ void main(List<String> args) async {
       await Database().init();
       await Hive.initFlutter();
       await Hive.openBox("offline-data");
+      await AzyxLogger.init();
       await dotenv.load(fileName: ".env");
       initializeDateFormatting();
       Get.put(UpdateNotifier());
@@ -139,6 +144,12 @@ void main(List<String> args) async {
       );
     },
     (error, stack) {
+      AzyxLogger.e(
+        'Unhandled error',
+        tag: 'CRASH',
+        error: error,
+        stackTrace: stack,
+      );
       debugPrint("Unhandled error: $error\n$stack");
       Utils.log("Unhandled error: $error $stack");
     },
@@ -166,6 +177,34 @@ void deepLink() async {
         'dar',
       ].forEach(registerProtocolHandler);
     } catch (_) {}
+  }
+  if (_launchArgs.isNotEmpty) {
+    const supportedArgSchemes = {
+      'azyx',
+      'watchium',
+      'anymex',
+      'anymex-extension',
+      'cloudstreamrepo',
+      'mangayomi',
+      'aniyomi',
+      'tachiyomi',
+      'kotatsu',
+      'sora',
+      'sugoireads',
+      'dar',
+      'http',
+      'https',
+    };
+    for (final arg in _launchArgs) {
+      try {
+        final uri = Uri.parse(arg);
+        if (uri.hasScheme &&
+            supportedArgSchemes.contains(uri.scheme.toLowerCase())) {
+          Deeplink.handleDeepLink(uri, isInitial: true);
+          break;
+        }
+      } catch (_) {}
+    }
   }
   final appLink = AppLinks();
   try {

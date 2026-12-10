@@ -32,6 +32,12 @@ class Deeplink {
       return;
     }
 
+    final embedded = _extractEmbeddedDeepLink(uri);
+    if (embedded != null) {
+      await handleDeepLink(embedded);
+      return;
+    }
+
     if (Get.isRegistered<ExtensionManager>()) {
       final extensionManager = Get.find<ExtensionManager>();
       int attempts = 0;
@@ -42,7 +48,8 @@ class Deeplink {
 
       final illegalSchemes = extensionManager.managers
           .expand((e) => e.schemes.toList())
-          .toList();
+          .map((s) => s.toLowerCase())
+          .toSet();
 
       final mediaTarget = _parseMediaTarget(uri);
       if (mediaTarget != null) {
@@ -50,20 +57,20 @@ class Deeplink {
         return;
       }
 
-      if (uri.host.toLowerCase() == 'add-repo') {
-        _legacyUseDeepLink(uri);
-        return;
-      }
-
       if (illegalSchemes.contains(uri.scheme.toLowerCase())) {
         bool isRepoAdded = false;
-        azyxSnackBar("Adding repo... please wait.");
-        final manager = extensionManager.managers;
-        for (final handler in manager) {
+        azyxSnackBar(
+          uri.scheme.toLowerCase() == 'kotatsu'
+              ? 'Adding Kotatsu repository... this will take a moment.'
+              : 'Adding repo... please wait.',
+        );
+        for (final handler in extensionManager.managers) {
           Utils.log(
             'Matching ${uri.scheme} with ${handler.schemes.toString()}',
           );
-          if (handler.schemes.contains(uri.scheme.toLowerCase())) {
+          if (handler.schemes
+              .map((s) => s.toLowerCase())
+              .contains(uri.scheme.toLowerCase())) {
             handler.handleSchemes(uri);
             isRepoAdded = true;
             break;
@@ -82,6 +89,22 @@ class Deeplink {
       _legacyUseDeepLink(uri);
       return;
     }
+  }
+
+  static Uri? _extractEmbeddedDeepLink(Uri uri) {
+    for (final param in ['deeplink', 'deep_link', 'url', 'link', 'target']) {
+      final value = uri.queryParameters[param]?.trim();
+      if (value != null && value.isNotEmpty) {
+        final parsed = Uri.tryParse(value);
+        if (parsed != null &&
+            parsed.hasScheme &&
+            parsed.scheme.toLowerCase() != 'http' &&
+            parsed.scheme.toLowerCase() != 'https') {
+          return parsed;
+        }
+      }
+    }
+    return null;
   }
 
   static void _legacyUseDeepLink(Uri uri) {

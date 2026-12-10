@@ -122,6 +122,21 @@ class _ExtensionScreenState extends State<Extension> {
         _ => m.name,
       };
 
+  String _managerIconUrl(bridge.Extension m) {
+    final id = m.id.toLowerCase();
+    if (id.contains('mangayomi')) {
+      return 'https://raw.githubusercontent.com/kodjodevf/mangayomi/main/assets/app_icons/icon-red.png';
+    }
+    if (m.icon.isNotEmpty) return m.icon;
+    if (id.contains('aniyomi')) {
+      return 'https://aniyomi.org/img/logo-128px.png';
+    }
+    if (id.contains('cloudstream')) {
+      return 'https://static.everythingmoe.com/icons/cloudstream.png';
+    }
+    return '';
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -250,7 +265,7 @@ class _ExtensionScreenState extends State<Extension> {
                 padding: const EdgeInsets.only(left: 8),
                 child: _SourceFilterChip(
                   label: _managerLabel(m),
-                  iconUrl: m.icon,
+                  iconUrl: _managerIconUrl(m),
                   isSelected: _selectedManagerId == id,
                   onTap: () => setState(() => _selectedManagerId = id),
                 ),
