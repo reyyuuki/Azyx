@@ -1,36 +1,38 @@
+import 'dart:async';
 import 'package:azyx/Screens/search/controller/search_controller.dart' as show;
 import 'package:azyx/Screens/search/widgets/filter_bottom_sheet.dart';
 import 'package:azyx/Screens/search/widgets/gridview_list.dart';
 import 'package:azyx/Screens/search/widgets/search_list.dart';
-import 'package:azyx/Widgets/Animation/animation.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_bottom_sheet.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
+import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
-import 'package:azyx/utils/Functions/multiplier_extension.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:loading_indicator_m3e/loading_indicator_m3e.dart';
+
 class SearchScreen extends StatefulWidget {
   final bool isManga;
   final String? initialTag;
+
   const SearchScreen({super.key, required this.isManga, this.initialTag});
+
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
-class _SearchScreenState extends State<SearchScreen>
-    with TickerProviderStateMixin {
+
+class _SearchScreenState extends State<SearchScreen> {
   late final show.SearchController controller;
-  late AnimationController _searchAnimationController;
-  late AnimationController _fadeAnimationController;
-  late Animation<double> _searchBarScale;
-  late Animation<double> _fadeAnimation;
   final FocusNode _searchFocusNode = FocusNode();
   bool _isSearchFocused = false;
-  late String title;
+  Timer? _debounce;
+
+  String get _mediaLabel => widget.isManga ? 'Manga' : 'Anime';
+
   @override
   void initState() {
     super.initState();
-    title = widget.isManga ? "Manga" : "Anime";
     controller = Get.put(show.SearchController(isManga: widget.isManga));
     if (widget.initialTag != null && widget.initialTag!.trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -39,818 +41,806 @@ class _SearchScreenState extends State<SearchScreen>
         }
       });
     }
-    _searchAnimationController = AnimationController(
-      duration: const Duration(milliseconds: 300),
-      vsync: this,
-    );
-    _fadeAnimationController = AnimationController(
-      duration: const Duration(milliseconds: 500),
-      vsync: this,
-    );
-    _searchBarScale = Tween<double>(begin: 1.0, end: 1.02).animate(
-      CurvedAnimation(
-        parent: _searchAnimationController,
-        curve: Curves.easeInOut,
-      ),
-    );
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _fadeAnimationController,
-        curve: Curves.easeInOut,
-      ),
-    );
     _searchFocusNode.addListener(() {
       if (mounted) {
-        setState(() {
-          _isSearchFocused = _searchFocusNode.hasFocus;
-        });
-        if (_searchFocusNode.hasFocus) {
-          _searchAnimationController.forward();
-        } else {
-          _searchAnimationController.reverse();
-        }
+        setState(() => _isSearchFocused = _searchFocusNode.hasFocus);
       }
     });
-    _fadeAnimationController.forward();
   }
+
   @override
   void dispose() {
-    _searchAnimationController.dispose();
-    _fadeAnimationController.dispose();
+    _debounce?.cancel();
     _searchFocusNode.dispose();
     Get.delete<show.SearchController>();
     super.dispose();
   }
+
+  void _onQueryChanged(String value) {
+    setState(() {});
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 480), () {
+      if (mounted) {
+        controller.onQuery();
+      }
+    });
+  }
+
+  void _openFilterSheet() {
+    HapticFeedback.lightImpact();
+    AzyxBottomSheet.show(
+      context,
+      title: 'Filter $_mediaLabel',
+      subtitle: 'Refine results with AniList filters',
+      child: FilterBottomSheet(
+        isManga: widget.isManga,
+        initialFilters: Map<String, dynamic>.from(controller.activeFilters),
+        onApplyFilters: (filters) {
+          controller.updateFilters(filters);
+        },
+      ),
+    );
+  }
+
+  void _applyQuickPreset(Map<String, dynamic> preset) {
+    HapticFeedback.selectionClick();
+    controller.updateFilters(preset);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final cs = Theme.of(context).colorScheme;
+    final topInset = AzyxTitleBar.isDesktop ? 42.0 : 0.0;
     return Scaffold(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: cs.surface,
       resizeToAvoidBottomInset: false,
-      body: SafeArea(
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: Column(
-            children: [
-              _buildModernAppBar(context),
-              _buildSearchSection(context),
-              _buildFilterChips(context), 
-              Expanded(child: _buildSearchResults(context)),
-            ],
+      body: AzyXGradientContainer(
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: EdgeInsets.only(top: topInset),
+            child: Column(
+              children: [
+                _buildHeader(cs),
+                const SizedBox(height: 10),
+                _buildSearchBar(cs),
+                const SizedBox(height: 10),
+                _buildQuickFilterStrip(cs),
+                _buildActiveFilterChips(cs),
+                const SizedBox(height: 6),
+                Expanded(child: _buildResultsArea(cs)),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-  Widget _buildModernAppBar(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            colorScheme.primary.withOpacity(0.1),
-            colorScheme.secondary.withOpacity(0.05),
-          ],
-        ),
-      ),
+
+  Widget _buildHeader(ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: colorScheme.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: colorScheme.primary.withOpacity(0.2),
-                width: 1,
-              ),
-            ),
-            child: Icon(
-              Broken.search_normal,
-              color: colorScheme.primary,
-              size: 24,
-            ),
+          _HeaderIconButton(
+            icon: Broken.arrow_left_2,
+            tooltip: 'Back',
+            onTap: () => Get.back(),
           ),
-          16.width,
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Discover $title',
+                  'DISCOVER',
                   style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
-                    letterSpacing: -0.5,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                    color: cs.primary,
                   ),
                 ),
-                4.height,
                 Text(
-                  'Find your next favorite series',
+                  'Search $_mediaLabel',
                   style: TextStyle(
-                    fontSize: 14,
-                    color: colorScheme.onSurface.withOpacity(0.7),
-                    fontWeight: FontWeight.w500,
+                    fontFamily: 'Poppins-Bold',
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: cs.onSurface,
+                    height: 1.15,
                   ),
                 ),
               ],
             ),
           ),
-          InkWell(
-            onTap: () => Get.back(),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: colorScheme.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: colorScheme.primary.withOpacity(0.2),
-                  width: 1,
-                ),
-              ),
-              child: Icon(
-                Broken.close_circle,
-                color: colorScheme.primary,
-                size: 24,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  Widget _buildSearchSection(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-      child: Column(
-        children: [
-          AnimatedItemWrapper(
-            duration: Duration(milliseconds: 1000),
-            child: AnimatedBuilder(
-              animation: _searchBarScale,
-              builder: (context, child) {
-                return Transform.scale(
-                  scale: _searchBarScale.value,
-                  child: _buildModernSearchBar(context),
-                );
-              },
-            ),
-          ),
-          16.height,
-          _buildSearchActions(context),
-        ],
-      ),
-    );
-  }
-  Widget _buildModernSearchBar(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: _isSearchFocused
-              ? colorScheme.primary.withOpacity(0.6)
-              : colorScheme.outline.withOpacity(0.2),
-          width: _isSearchFocused ? 2 : 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _isSearchFocused
-                ? colorScheme.primary.withOpacity(0.1)
-                : Colors.black.withOpacity(0.05),
-            blurRadius: _isSearchFocused ? 20 : 10,
-            offset: const Offset(0, 4),
-            spreadRadius: _isSearchFocused ? 2 : 0,
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 20),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: Icon(
-                _isSearchFocused ? Ionicons.search : Ionicons.search_outline,
-                color: _isSearchFocused
-                    ? colorScheme.primary
-                    : colorScheme.onSurface.withOpacity(0.6),
-                size: 22,
-                key: ValueKey(_isSearchFocused),
-              ),
-            ),
-          ),
-          Expanded(
-            child: TextField(
-              controller: controller.textController,
-              focusNode: _searchFocusNode,
-              style: TextStyle(
-                fontSize: 16,
-                color: colorScheme.onSurface,
-                fontWeight: FontWeight.w500,
-              ),
-              decoration: InputDecoration(
-                hintText: 'Search for ${title.toLowerCase()}...',
-                hintStyle: TextStyle(
-                  color: colorScheme.onSurface.withOpacity(0.5),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w400,
-                ),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 18,
-                ),
-              ),
-              onSubmitted: (_) => controller.onQuery(),
-              textInputAction: TextInputAction.search,
-              onChanged: (value) {
-                if (mounted) {
-                  setState(() {});
-                }
-              },
-            ),
-          ),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            child: controller.textController.text.isNotEmpty
-                ? GestureDetector(
-                    onTap: () {
-                      controller.textController.clear();
-                      if (mounted) {
-                        setState(() {});
-                      }
-                    },
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: colorScheme.error.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Ionicons.close,
-                        size: 16,
-                        color: colorScheme.error,
-                      ),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-          Container(
-            margin: const EdgeInsets.only(right: 4),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  colorScheme.primary,
-                  colorScheme.primary.withOpacity(0.8),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: colorScheme.primary.withOpacity(0.3),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  controller.onQuery();
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  child: Icon(
-                    Ionicons.arrow_forward,
-                    color: colorScheme.onPrimary,
-                    size: 20,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  Widget _buildSearchActions(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Expanded(
-          child: Obx(() {
-            return GestureDetector(
-              onTap: () {
-                showFilterBottomSheet(context, widget.isManga, (v) {
-                  controller.updateFilters(v);
-                }, initialFilters: controller.activeFilters);
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: controller.hasActiveFilters
-                      ? colorScheme.primary.withOpacity(0.1)
-                      : colorScheme.surfaceContainerHigh.withOpacity(0.7),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: controller.hasActiveFilters
-                        ? colorScheme.primary.withOpacity(0.3)
-                        : colorScheme.outline.withOpacity(0.1),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Ionicons.options_outline,
-                      size: 18,
-                      color: controller.hasActiveFilters
-                          ? colorScheme.primary
-                          : colorScheme.onSurface.withOpacity(0.7),
-                    ),
-                    8.width,
-                    Text(
-                      'Filters',
-                      style: TextStyle(
-                        color: controller.hasActiveFilters
-                            ? colorScheme.primary
-                            : colorScheme.onSurface.withOpacity(0.7),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    if (controller.hasActiveFilters) ...[
-                      4.width,
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          '${controller.activeFilterCount.value}',
-                          style: TextStyle(
-                            color: colorScheme.onPrimary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+          Obx(() {
+            final isGrid = controller.isGrid.value;
+            return _HeaderIconButton(
+              icon: isGrid ? Icons.view_list_rounded : Icons.grid_view_rounded,
+              tooltip: isGrid ? 'List view' : 'Grid view',
+              onTap: controller.onListStyleChanged,
             );
           }),
-        ),
-        16.width,
-        Obx(() {
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            decoration: BoxDecoration(
-              color: controller.isGrid.value
-                  ? colorScheme.primary
-                  : colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: controller.isGrid.value
-                    ? colorScheme.primary
-                    : colorScheme.outline.withOpacity(0.2),
-                width: 1,
-              ),
-              boxShadow: controller.isGrid.value
-                  ? [
-                      BoxShadow(
-                        color: colorScheme.primary.withOpacity(0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
+          const SizedBox(width: 8),
+          Obx(() {
+            final count = controller.activeFilterCount.value;
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _HeaderIconButton(
+                  icon: Broken.setting_4,
+                  tooltip: 'Filters',
+                  isAccent: count > 0,
+                  onTap: _openFilterSheet,
+                ),
+                if (count > 0)
+                  Positioned(
+                    right: -4,
+                    top: -4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1.5,
                       ),
-                    ]
-                  : null,
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  controller.onListStyleChanged();
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(
-                      controller.isGrid.value ? Ionicons.grid : Ionicons.list,
-                      color: controller.isGrid.value
-                          ? colorScheme.onPrimary
-                          : colorScheme.onSurface.withOpacity(0.7),
-                      size: 20,
-                      key: ValueKey(controller.isGrid.value),
+                      decoration: BoxDecoration(
+                        color: cs.primary,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: cs.onPrimary,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ],
+              ],
+            );
+          }),
+        ],
+      ),
     );
   }
-  Widget _buildFilterChips(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Obx(() {
-      if (!controller.hasActiveFilters) {
-        return const SizedBox.shrink();
-      }
-      return Container(
-        margin: const EdgeInsets.only(left: 20, right: 20, bottom: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+
+  Widget _buildSearchBar(ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        height: 48,
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.42),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: _isSearchFocused
+                ? cs.primary.withValues(alpha: 0.6)
+                : cs.outlineVariant.withValues(alpha: 0.22),
+            width: _isSearchFocused ? 1.2 : 0.85,
+          ),
+        ),
+        child: Row(
           children: [
-            Row(
-              children: [
-                Text(
-                  'Active Filters',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface.withOpacity(0.8),
-                  ),
-                ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    controller.clearFilters();
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.error.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Ionicons.close,
-                          size: 12,
-                          color: colorScheme.error,
-                        ),
-                        4.width,
-                        Text(
-                          'Clear All',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.error,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(width: 14),
+            Icon(
+              Broken.search_normal,
+              size: 18,
+              color: _isSearchFocused ? cs.primary : cs.onSurfaceVariant,
             ),
-            8.height,
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _buildFilterChipsList(context),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: controller.textController,
+                focusNode: _searchFocusNode,
+                textInputAction: TextInputAction.search,
+                onChanged: _onQueryChanged,
+                onSubmitted: (_) {
+                  _debounce?.cancel();
+                  controller.onQuery();
+                },
+                style: TextStyle(
+                  fontSize: 14,
+                  color: cs.onSurface,
+                  fontWeight: FontWeight.w500,
+                ),
+                decoration: InputDecoration(
+                  hintText:
+                      'Search ${_mediaLabel.toLowerCase()}, genres, tags...',
+                  hintStyle: TextStyle(
+                    fontSize: 14,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.65),
+                  ),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+            if (controller.textController.text.isNotEmpty)
+              IconButton(
+                onPressed: () {
+                  controller.clearSearch();
+                  setState(() {});
+                },
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: cs.onSurfaceVariant,
+                ),
+                tooltip: 'Clear',
+              ),
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: InkWell(
+                onTap: () {
+                  _debounce?.cancel();
+                  _searchFocusNode.unfocus();
+                  controller.onQuery();
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: cs.primary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 18,
+                    color: cs.onPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickFilterStrip(ColorScheme cs) {
+    return Obx(() {
+      final filters = controller.activeFilters;
+      final sort = (filters['sort'] as List?)?.first?.toString();
+      final hasFormat = filters['format'] != null;
+      final hasStatus = filters['status'] != null;
+      final hasSeason =
+          filters['season'] != null || filters['seasonYear'] != null;
+      final hasGenres =
+          filters['genres'] != null && (filters['genres'] as List).isNotEmpty;
+
+      return SizedBox(
+        height: 36,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          physics: const BouncingScrollPhysics(),
+          children: [
+            _QuickChip(
+              label: 'All Filters',
+              icon: Broken.setting_4,
+              isSelected: controller.activeFilterCount.value > 0,
+              onTap: _openFilterSheet,
+            ),
+            const SizedBox(width: 8),
+            _QuickChip(
+              label: sort == 'SCORE_DESC'
+                  ? 'Top Rated'
+                  : sort == 'TRENDING_DESC'
+                      ? 'Trending'
+                      : 'Sort',
+              icon: Icons.swap_vert_rounded,
+              isSelected: sort != null && sort != 'POPULARITY_DESC',
+              onTap: _openFilterSheet,
+            ),
+            const SizedBox(width: 8),
+            _QuickChip(
+              label: hasFormat
+                  ? filters['format'].toString().replaceAll('_', ' ')
+                  : 'Format',
+              isSelected: hasFormat,
+              onTap: _openFilterSheet,
+            ),
+            const SizedBox(width: 8),
+            _QuickChip(
+              label: hasStatus
+                  ? filters['status'].toString().replaceAll('_', ' ')
+                  : 'Status',
+              isSelected: hasStatus,
+              onTap: _openFilterSheet,
+            ),
+            if (!widget.isManga) ...[
+              const SizedBox(width: 8),
+              _QuickChip(
+                label: hasSeason
+                    ? [
+                        if (filters['season'] != null) filters['season'],
+                        if (filters['seasonYear'] != null)
+                          filters['seasonYear'],
+                      ].join(' ')
+                    : 'Season',
+                isSelected: hasSeason,
+                onTap: _openFilterSheet,
+              ),
+            ],
+            const SizedBox(width: 8),
+            _QuickChip(
+              label: hasGenres
+                  ? 'Genres (${(filters['genres'] as List).length})'
+                  : 'Genres',
+              isSelected: hasGenres,
+              onTap: _openFilterSheet,
             ),
           ],
         ),
       );
     });
   }
-  List<Widget> _buildFilterChipsList(BuildContext context) {
-    List<Widget> chips = [];
-    if (controller.activeFilters['format'] != null) {
-      chips.add(
-        _buildFilterChip(
-          context,
-          label: controller.activeFilters['format'].toString().replaceAll(
-            '_',
-            ' ',
-          ),
-          onRemove: () => controller.removeFilter('format'),
-        ),
-      );
-    }
-    if (controller.activeFilters['status'] != null) {
-      chips.add(
-        _buildFilterChip(
-          context,
-          label: controller.activeFilters['status'].toString().replaceAll(
-            '_',
-            ' ',
-          ),
-          onRemove: () => controller.removeFilter('status'),
-        ),
-      );
-    }
-    if (!widget.isManga && controller.activeFilters['season'] != null) {
-      String seasonText = controller.activeFilters['season'].toString();
-      if (controller.activeFilters['seasonYear'] != null) {
-        seasonText += ' ${controller.activeFilters['seasonYear']}';
+
+  Widget _buildActiveFilterChips(ColorScheme cs) {
+    return Obx(() {
+      if (controller.activeFilterCount.value == 0) {
+        return const SizedBox.shrink();
       }
-      chips.add(
-        _buildFilterChip(
-          context,
-          label: seasonText,
-          onRemove: () {
-            controller.removeFilter('season');
-            controller.removeFilter('seasonYear');
-          },
-        ),
-      );
-    }
-    if (controller.activeFilters['genres'] != null &&
-        (controller.activeFilters['genres'] as List).isNotEmpty) {
-      final genres = controller.activeFilters['genres'] as List;
-      for (int i = 0; i < genres.length; i++) {
+      final filters = controller.activeFilters;
+      final chips = <Widget>[];
+
+      void addRemovable(String label, VoidCallback onRemove) {
         chips.add(
-          _buildFilterChip(
-            context,
-            label: genres[i].toString(),
-            onRemove: () => controller.removeGenre(genres[i]),
-            icon: Icons.category_outlined,
-          ),
-        );
-      }
-    }
-    if (controller.activeFilters['tags'] != null &&
-        (controller.activeFilters['tags'] as List).isNotEmpty) {
-      final tags = controller.activeFilters['tags'] as List;
-      for (int i = 0; i < tags.length; i++) {
-        chips.add(
-          _buildFilterChip(
-            context,
-            label: tags[i].toString(),
-            onRemove: () => controller.removeTag(tags[i]),
-            icon: Icons.tag,
-          ),
-        );
-      }
-    }
-    return chips;
-  }
-  Widget _buildFilterChip(
-    BuildContext context, {
-    required String label,
-    required VoidCallback onRemove,
-    IconData? icon,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            colorScheme.primary.withOpacity(0.1),
-            colorScheme.primary.withOpacity(0.05),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colorScheme.primary.withOpacity(0.3),
-          width: 1,
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: onRemove,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 14, color: colorScheme.primary),
-                  4.width,
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.primary,
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: InkWell(
+              onTap: onRemove,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: cs.primary.withValues(alpha: 0.4),
+                    width: 0.8,
                   ),
                 ),
-                6.width,
-                Container(
-                  padding: const EdgeInsets.all(2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: cs.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.close_rounded, size: 13, color: cs.primary),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      if (filters['format'] != null) {
+        addRemovable(
+          filters['format'].toString().replaceAll('_', ' '),
+          () => controller.removeFilter('format'),
+        );
+      }
+      if (filters['status'] != null) {
+        addRemovable(
+          filters['status'].toString().replaceAll('_', ' '),
+          () => controller.removeFilter('status'),
+        );
+      }
+      if (filters['season'] != null) {
+        addRemovable(
+          filters['season'].toString(),
+          () => controller.removeFilter('season'),
+        );
+      }
+      if (filters['seasonYear'] != null) {
+        addRemovable(
+          '${filters['seasonYear']}',
+          () => controller.removeFilter('seasonYear'),
+        );
+      }
+      if (filters['country'] != null) {
+        addRemovable(
+          filters['country'].toString(),
+          () => controller.removeFilter('country'),
+        );
+      }
+      if (filters['source'] != null) {
+        addRemovable(
+          filters['source'].toString().replaceAll('_', ' '),
+          () => controller.removeFilter('source'),
+        );
+      }
+      if (filters['minScore'] != null) {
+        addRemovable(
+          '${filters['minScore']}%+',
+          () => controller.removeFilter('minScore'),
+        );
+      }
+      if (filters['isAdult'] == true) {
+        addRemovable('18+', () => controller.removeFilter('isAdult'));
+      }
+      if (filters['genres'] != null) {
+        for (final g in (filters['genres'] as List)) {
+          addRemovable(g.toString(), () => controller.removeGenre(g.toString()));
+        }
+      }
+      if (filters['tags'] != null) {
+        for (final t in (filters['tags'] as List)) {
+          addRemovable('#$t', () => controller.removeTag(t.toString()));
+        }
+      }
+
+      if (chips.isEmpty) return const SizedBox.shrink();
+
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: SizedBox(
+          height: 30,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            physics: const BouncingScrollPhysics(),
+            children: [
+              ...chips,
+              InkWell(
+                onTap: controller.clearFilters,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
-                    color: colorScheme.primary.withOpacity(0.2),
-                    shape: BoxShape.circle,
+                    color: cs.error.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(
-                    Ionicons.close,
-                    size: 10,
-                    color: colorScheme.primary,
+                  child: Text(
+                    'Clear all',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.error,
+                    ),
                   ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _buildResultsArea(ColorScheme cs) {
+    return Obx(() {
+      if (controller.isLoading.value) {
+        return Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const LoadingIndicatorM3E(),
+              const SizedBox(height: 14),
+              Text(
+                'Searching ${_mediaLabel.toLowerCase()}...',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: cs.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      if (controller.errorMessage.value.isNotEmpty) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.error_outline_rounded, size: 42, color: cs.error),
+                const SizedBox(height: 12),
+                Text(
+                  controller.errorMessage.value,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton.icon(
+                  onPressed: controller.onQuery,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Retry'),
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-  Widget _buildSearchResults(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
-        ),
-        child: Obx(() {
-          if (controller.isLoading.value) {
-            return _buildLoadingState(context);
-          }
-          if (controller.errorMessage.value.isNotEmpty) {
-            return _buildErrorState(context);
-          }
-          if (controller.searchItemList.isEmpty) {
-            return _buildEmptyState(context);
-          }
-          return AnimatedSwitcher(
-            duration: const Duration(milliseconds: 400),
-            child: controller.isGrid.value
-                ? GridviewList(
-                    data: controller.searchItemList,
-                    isManga: widget.isManga,
-                    key: const ValueKey('grid'),
-                  )
-                : SearchList(
-                    isManga: widget.isManga,
-                    data: controller.searchItemList,
-                    key: const ValueKey('list'),
+        );
+      }
+
+      if (!controller.hasSearched.value && controller.searchItemList.isEmpty) {
+        return _buildInitialDiscoveryState(cs);
+      }
+
+      if (controller.searchItemList.isEmpty) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(20),
                   ),
-          );
-        }),
-      ),
-    );
-  }
-  Widget _buildLoadingState(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: colorScheme.primary.withOpacity(0.1),
-              shape: BoxShape.circle,
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Broken.search_normal,
+                    size: 28,
+                    color: cs.primary,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'No ${_mediaLabel.toLowerCase()} found',
+                  style: TextStyle(
+                    fontFamily: 'Poppins-Bold',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Try adjusting your search keywords or clearing active filters.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+                ),
+                if (controller.activeFilterCount.value > 0) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    onPressed: controller.clearFilters,
+                    child: const Text('Clear filters'),
+                  ),
+                ],
+              ],
             ),
-            child: LoadingIndicatorM3E(color: colorScheme.primary),
           ),
-          24.height,
+        );
+      }
+
+      return controller.isGrid.value
+          ? GridviewList(
+              data: controller.searchItemList,
+              isManga: widget.isManga,
+            )
+          : SearchList(
+              data: controller.searchItemList,
+              isManga: widget.isManga,
+            );
+    });
+  }
+
+  Widget _buildInitialDiscoveryState(ColorScheme cs) {
+    final presets = <(String, IconData, Map<String, dynamic>)>[
+      ('Trending Now', Icons.local_fire_department_rounded, {
+        'sort': ['TRENDING_DESC'],
+      }),
+      ('Top Rated', Icons.star_rounded, {
+        'sort': ['SCORE_DESC'],
+      }),
+      (
+        widget.isManga ? 'Releasing' : 'Airing Now',
+        Icons.live_tv_rounded,
+        {'status': 'RELEASING', 'sort': ['POPULARITY_DESC']},
+      ),
+      ('Action', Icons.flash_on_rounded, {
+        'genres': ['Action'],
+      }),
+      ('Romance', Icons.favorite_rounded, {
+        'genres': ['Romance'],
+      }),
+      ('Fantasy', Icons.auto_awesome_rounded, {
+        'genres': ['Fantasy'],
+      }),
+      ('Comedy', Icons.sentiment_satisfied_alt_rounded, {
+        'genres': ['Comedy'],
+      }),
+      ('Sci-Fi', Icons.rocket_launch_rounded, {
+        'genres': ['Sci-Fi'],
+      }),
+    ];
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+      physics: const BouncingScrollPhysics(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Text(
-            'Searching ${title.toLowerCase()}...',
+            'QUICK DISCOVERY',
             style: TextStyle(
-              fontSize: 16,
-              color: colorScheme.onSurface.withOpacity(0.7),
-              fontWeight: FontWeight.w500,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.1,
+              color: cs.primary,
             ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Browse ${_mediaLabel.toLowerCase()} by mood or filter',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurface,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: presets.map((p) {
+              return InkWell(
+                onTap: () => _applyQuickPreset(p.$3),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHighest.withValues(alpha: 0.34),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.18),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(p.$2, size: 16, color: cs.primary),
+                      const SizedBox(width: 8),
+                      Text(
+                        p.$1,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),
     );
   }
-  Widget _buildErrorState(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: colorScheme.error.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Ionicons.warning_outline,
-                size: 48,
-                color: colorScheme.error,
-              ),
+}
+
+class _HeaderIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool isAccent;
+
+  const _HeaderIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.isAccent = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: isAccent
+                ? cs.primary.withValues(alpha: 0.16)
+                : cs.surfaceContainerHighest.withValues(alpha: 0.38),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: isAccent
+                  ? cs.primary.withValues(alpha: 0.5)
+                  : cs.outlineVariant.withValues(alpha: 0.18),
+              width: 0.85,
             ),
-            24.height,
-            Text(
-              'Oops! Something went wrong',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            12.height,
-            Text(
-              controller.errorMessage.value,
-              style: TextStyle(
-                fontSize: 14,
-                color: colorScheme.onSurface.withOpacity(0.7),
-              ),
-              textAlign: TextAlign.center,
-            ),
-            24.height,
-            ElevatedButton.icon(
-              onPressed: () => controller.onQuery(),
-              icon: const Icon(Ionicons.refresh),
-              label: const Text('Try Again'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colorScheme.primary,
-                foregroundColor: colorScheme.onPrimary,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
-          ],
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            icon,
+            size: 19,
+            color: isAccent ? cs.primary : cs.onSurface,
+          ),
         ),
       ),
     );
   }
-  Widget _buildEmptyState(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+}
+
+class _QuickChip extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _QuickChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? cs.primary.withValues(alpha: 0.16)
+              : cs.surfaceContainerHighest.withValues(alpha: 0.32),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected
+                ? cs.primary.withValues(alpha: 0.55)
+                : cs.outlineVariant.withValues(alpha: 0.15),
+            width: isSelected ? 1.0 : 0.75,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    colorScheme.primary.withOpacity(0.1),
-                    colorScheme.secondary.withOpacity(0.1),
-                  ],
-                ),
-                shape: BoxShape.circle,
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: 14,
+                color: isSelected ? cs.primary : cs.onSurfaceVariant,
               ),
-              child: Icon(
-                Ionicons.search_outline,
-                size: 64,
-                color: colorScheme.primary.withOpacity(0.7),
-              ),
-            ),
-            32.height,
+              const SizedBox(width: 6),
+            ],
             Text(
-              'No ${title.toLowerCase()} found',
+              label,
               style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? cs.primary : cs.onSurfaceVariant,
               ),
-            ),
-            12.height,
-            Text(
-              'Try searching with different keywords or check your spelling',
-              style: TextStyle(
-                fontSize: 14,
-                color: colorScheme.onSurface.withOpacity(0.7),
-              ),
-              textAlign: TextAlign.center,
             ),
           ],
         ),

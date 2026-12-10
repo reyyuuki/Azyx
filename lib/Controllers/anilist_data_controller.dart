@@ -401,8 +401,14 @@ class AnilistDataController extends GetxController {
     String? status,
     String? season,
     int? seasonYear,
+    String? countryOfOrigin,
+    String? source,
+    int? averageScoreGreater,
+    bool? isAdult,
     List<String>? genres,
+    List<String>? genresNotIn,
     List<String>? tags,
+    List<String>? tagsNotIn,
     List<String>? sort,
   }) async {
     const String searchQuery = '''
@@ -413,8 +419,14 @@ class AnilistDataController extends GetxController {
       \$status: MediaStatus,
       \$season: MediaSeason,
       \$seasonYear: Int,
+      \$countryOfOrigin: CountryCode,
+      \$source: MediaSource,
+      \$averageScore_greater: Int,
+      \$isAdult: Boolean,
       \$genre_in: [String],
+      \$genre_not_in: [String],
       \$tag_in: [String],
+      \$tag_not_in: [String],
       \$sort: [MediaSort]
     ) {
       Page(perPage: 30) {
@@ -425,8 +437,14 @@ class AnilistDataController extends GetxController {
           status: \$status,
           season: \$season,
           seasonYear: \$seasonYear,
+          countryOfOrigin: \$countryOfOrigin,
+          source: \$source,
+          averageScore_greater: \$averageScore_greater,
+          isAdult: \$isAdult,
           genre_in: \$genre_in,
+          genre_not_in: \$genre_not_in,
           tag_in: \$tag_in,
+          tag_not_in: \$tag_not_in,
           sort: \$sort
         ) {
           id
@@ -480,8 +498,16 @@ class AnilistDataController extends GetxController {
         if (status != null) "status": status,
         if (season != null) "season": season,
         if (seasonYear != null) "seasonYear": seasonYear,
+        if (countryOfOrigin != null) "countryOfOrigin": countryOfOrigin,
+        if (source != null) "source": source,
+        if (averageScoreGreater != null)
+          "averageScore_greater": averageScoreGreater,
+        if (isAdult != null) "isAdult": isAdult,
         if (genres != null && genres.isNotEmpty) "genre_in": genres,
+        if (genresNotIn != null && genresNotIn.isNotEmpty)
+          "genre_not_in": genresNotIn,
         if (tags != null && tags.isNotEmpty) "tag_in": tags,
+        if (tagsNotIn != null && tagsNotIn.isNotEmpty) "tag_not_in": tagsNotIn,
         if (sort != null && sort.isNotEmpty) "sort": sort,
       };
       log('AniList request variables: $variables');
@@ -522,8 +548,14 @@ class AnilistDataController extends GetxController {
     String? type = "MANGA",
     String? format,
     String? status,
+    String? countryOfOrigin,
+    String? source,
+    int? averageScoreGreater,
+    bool? isAdult,
     List<String>? genres,
+    List<String>? genresNotIn,
     List<String>? tags,
+    List<String>? tagsNotIn,
     List<String>? sort,
   }) async {
     const String searchQuery = '''
@@ -532,8 +564,14 @@ class AnilistDataController extends GetxController {
       \$type: MediaType,
       \$format: MediaFormat,
       \$status: MediaStatus,
+      \$countryOfOrigin: CountryCode,
+      \$source: MediaSource,
+      \$averageScore_greater: Int,
+      \$isAdult: Boolean,
       \$genre_in: [String],
+      \$genre_not_in: [String],
       \$tag_in: [String],
+      \$tag_not_in: [String],
       \$sort: [MediaSort]
     ) {
       Page(perPage: 30) {
@@ -542,8 +580,14 @@ class AnilistDataController extends GetxController {
           type: \$type,
           format: \$format,
           status: \$status,
+          countryOfOrigin: \$countryOfOrigin,
+          source: \$source,
+          averageScore_greater: \$averageScore_greater,
+          isAdult: \$isAdult,
           genre_in: \$genre_in,
+          genre_not_in: \$genre_not_in,
           tag_in: \$tag_in,
+          tag_not_in: \$tag_not_in,
           sort: \$sort
         ) {
           id
@@ -594,8 +638,16 @@ class AnilistDataController extends GetxController {
         "type": type,
         if (format != null) "format": format,
         if (status != null) "status": status,
+        if (countryOfOrigin != null) "countryOfOrigin": countryOfOrigin,
+        if (source != null) "source": source,
+        if (averageScoreGreater != null)
+          "averageScore_greater": averageScoreGreater,
+        if (isAdult != null) "isAdult": isAdult,
         if (genres != null && genres.isNotEmpty) "genre_in": genres,
+        if (genresNotIn != null && genresNotIn.isNotEmpty)
+          "genre_not_in": genresNotIn,
         if (tags != null && tags.isNotEmpty) "tag_in": tags,
+        if (tagsNotIn != null && tagsNotIn.isNotEmpty) "tag_not_in": tagsNotIn,
         if (sort != null && sort.isNotEmpty) "sort": sort,
       };
       log('AniList manga request variables: $variables');

@@ -30,68 +30,74 @@ class AnimeScreen extends StatelessWidget {
   }
 }
 Widget buildSearchButton(BuildContext context, Function() ontap, String title) {
+  final cs = Theme.of(context).colorScheme;
   return Material(
     color: Colors.transparent,
     child: InkWell(
       onTap: ontap,
-      borderRadius: BorderRadius.circular(28),
-      splashColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-      highlightColor: Theme.of(context).colorScheme.primary.withOpacity(0.05),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      borderRadius: BorderRadius.circular(18),
+      splashColor: cs.primary.withValues(alpha: 0.1),
+      highlightColor: cs.primary.withValues(alpha: 0.05),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
-          borderRadius: BorderRadius.circular(28),
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.42),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            width: 1,
-            color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+            width: 0.9,
+            color: cs.outlineVariant.withValues(alpha: 0.24),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Theme.of(context).colorScheme.shadow.withOpacity(0.08),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-              spreadRadius: 0,
-            ),
-          ],
         ),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Icon(
-                Broken.search_normal,
-                size: 20,
-                color: Theme.of(context).colorScheme.primary,
-              ),
+            Icon(
+              Broken.search_normal,
+              size: 18,
+              color: cs.primary,
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 12),
             Expanded(
-              child: AzyXText(
-                text: "Search for $title...",
-                fontSize: 15,
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                fontVariant: FontVariant.bold,
+              child: Text(
+                'Search $title, genres, tags...',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.85),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
             const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.primaryContainer.withOpacity(0.8),
-                borderRadius: BorderRadius.circular(16),
+                color: cs.primary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: cs.primary.withValues(alpha: 0.28),
+                  width: 0.8,
+                ),
               ),
-              child: Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 14,
-                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Broken.setting_4,
+                    size: 13,
+                    color: cs.primary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Filters',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: cs.primary,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

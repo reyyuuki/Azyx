@@ -1,388 +1,325 @@
-import 'dart:ui';
-import 'package:azyx/Models/media.dart';
 import 'package:azyx/Models/carousale_data.dart';
+import 'package:azyx/Models/media.dart';
 import 'package:azyx/Screens/Anime/Details/anime_details_screen.dart';
 import 'package:azyx/Screens/Manga/Details/manga_details_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:loading_indicator_m3e/loading_indicator_m3e.dart';
+
 class SearchList extends StatelessWidget {
   final List<Media> data;
   final bool isManga;
+
   const SearchList({super.key, required this.data, required this.isManga});
+
+  void _openDetails(BuildContext context, Media item, String tagg) {
+    HapticFeedback.lightImpact();
+    final smallMedia = CarousaleData(
+      id: item.id ?? '1',
+      image: item.image ?? '',
+      title: item.title ?? 'Unknown',
+    );
+    if (isManga) {
+      Get.to(() => MangaDetailsScreen(tagg: tagg, smallMedia: smallMedia));
+    } else {
+      Navigator.push(
+        context,
+        AnimeDetailsScreen.route(tagg: tagg, smallMedia: smallMedia),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      color: colorScheme.surface,
-      child: ListView.builder(
+    final width = MediaQuery.sizeOf(context).width;
+    final crossAxisCount = width >= 1220 ? 3 : (width >= 720 ? 2 : 1);
+
+    if (crossAxisCount == 1) {
+      return ListView.separated(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         itemCount: data.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
           final item = data[index];
-          return _buildAnimeCard(context, item, index);
+          final tagg = '${item.id}_search_list_$index';
+          return _SearchListCard(
+            item: item,
+            isManga: isManga,
+            tagg: tagg,
+            onTap: () => _openDetails(context, item, tagg),
+          );
         },
+      );
+    }
+
+    return GridView.builder(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        mainAxisExtent: 142,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
       ),
+      itemCount: data.length,
+      itemBuilder: (context, index) {
+        final item = data[index];
+        final tagg = '${item.id}_search_list_$index';
+        return _SearchListCard(
+          item: item,
+          isManga: isManga,
+          tagg: tagg,
+          onTap: () => _openDetails(context, item, tagg),
+        );
+      },
     );
   }
-  Widget _buildAnimeCard(BuildContext context, Media item, int index) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.lightImpact();
-            isManga
-                ? Get.to(() => MangaDetailsScreen(
-                      tagg: 'anime_${item.id}',
-                      smallMedia: CarousaleData(
-                          id: item.id!, image: item.image!, title: item.title!),
-                    ))
-                : Navigator.push(
-                    context,
-                    AnimeDetailsScreen.route(
-                      tagg: 'anime_${item.id}',
-                      smallMedia: CarousaleData(
-                        id: item.id!,
-                        image: item.image!,
-                        title: item.title!,
-                      ),
-                    ),
-                  );
-          },
-          borderRadius: BorderRadius.circular(24),
-          child: Container(
-            height: 140,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              color: colorScheme.surfaceContainerLow,
-              border: Border.all(
-                color: colorScheme.outline.withOpacity(0.08),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: colorScheme.shadow.withOpacity(0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: Stack(
-                children: [
-                  _buildBackgroundImage(item, colorScheme),
-                  _buildGradientOverlay(colorScheme),
-                  _buildContent(context, item, colorScheme),
-                  _buildRatingBadge(item, colorScheme),
-                ],
-              ),
+}
+
+class _SearchListCard extends StatelessWidget {
+  final Media item;
+  final bool isManga;
+  final String tagg;
+  final VoidCallback onTap;
+
+  const _SearchListCard({
+    required this.item,
+    required this.isManga,
+    required this.tagg,
+    required this.onTap,
+  });
+
+  String _formatStatus(String raw) {
+    final clean = raw.replaceAll('_', ' ').trim();
+    if (clean.isEmpty) return '';
+    return clean[0].toUpperCase() + clean.substring(1).toLowerCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final rating = (item.rating ?? '').trim();
+    final hasRating = rating.isNotEmpty && rating != '0' && rating != '0.0';
+    final count = item.episodes;
+    final unit = isManga ? 'ch' : 'eps';
+    final status = _formatStatus(item.status ?? '');
+    final genres = (item.genres ?? const <String>[]).take(3).toList();
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          height: 142,
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest.withValues(alpha: 0.34),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: cs.outlineVariant.withValues(alpha: 0.18),
+              width: 0.85,
             ),
           ),
-        ),
-      ),
-    );
-  }
-  Widget _buildBackgroundImage(Media item, ColorScheme colorScheme) {
-    return Positioned.fill(
-      child: item.bannerImage != null
-          ? ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-              child: CachedNetworkImage(
-                imageUrl: item.bannerImage!,
-                fit: BoxFit.cover,
-                color: Colors.black.withOpacity(0.3),
-                colorBlendMode: BlendMode.darken,
-                errorWidget: (context, url, error) => Container(
+          child: Row(
+            children: [
+              Hero(
+                tag: tagg,
+                child: Container(
+                  width: 86,
+                  height: double.infinity,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        colorScheme.primaryContainer.withOpacity(0.3),
-                        colorScheme.secondaryContainer.withOpacity(0.2),
-                      ],
-                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    color: cs.surfaceContainerHigh,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: item.image != null && item.image!.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: item.image!,
+                            fit: BoxFit.cover,
+                            errorWidget: (_, __, ___) => Icon(
+                              Icons.broken_image_rounded,
+                              color: cs.onSurfaceVariant,
+                              size: 26,
+                            ),
+                          )
+                        : Icon(
+                            Icons.image_rounded,
+                            color: cs.onSurfaceVariant,
+                            size: 26,
+                          ),
                   ),
                 ),
               ),
-            )
-          : Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    colorScheme.primaryContainer.withOpacity(0.3),
-                    colorScheme.secondaryContainer.withOpacity(0.2),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.title ?? 'Unknown Title',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: cs.onSurface,
+                              height: 1.22,
+                            ),
+                          ),
+                        ),
+                        if (hasRating) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cs.primary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: cs.primary.withValues(alpha: 0.32),
+                                width: 0.7,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.star_rounded,
+                                  size: 12.5,
+                                  color: cs.primary,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  rating,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        if (count != null && count > 0)
+                          _MetaBadge(
+                            label: '$count $unit',
+                            icon: isManga
+                                ? Icons.menu_book_rounded
+                                : Icons.play_circle_outline_rounded,
+                            cs: cs,
+                          ),
+                        if (status.isNotEmpty)
+                          _MetaBadge(
+                            label: status,
+                            cs: cs,
+                            isAccent: status.toLowerCase() == 'releasing',
+                          ),
+                      ],
+                    ),
+                    if (genres.isNotEmpty)
+                      SizedBox(
+                        height: 24,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: genres.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 5),
+                          itemBuilder: (_, idx) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceContainerHigh.withValues(
+                                alpha: 0.65,
+                              ),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              genres[idx],
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
-            ),
-    );
-  }
-  Widget _buildGradientOverlay(ColorScheme colorScheme) {
-    return Positioned.fill(
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Colors.transparent,
-              colorScheme.surface.withOpacity(0.95),
             ],
-            stops: const [0.3, 1.0],
           ),
         ),
       ),
     );
   }
-  Widget _buildContent(
-      BuildContext context, Media item, ColorScheme colorScheme) {
-    return Positioned.fill(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            _buildPosterImage(item),
-            const SizedBox(width: 16),
-            Expanded(
-              child: _buildAnimeInfo(item, colorScheme),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-  Widget _buildPosterImage(Media item) {
-    return Hero(
-      tag: 'anime_${item.id}',
-      child: Container(
-        width: 80,
-        height: 108,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.3),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: item.image != null
-              ? CachedNetworkImage(
-                  imageUrl: item.image!,
-                  fit: BoxFit.cover,
-                  placeholder: (context, url) => Container(
-                    color: Colors.grey.withOpacity(0.2),
-                    child: const Center(
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: LoadingIndicatorM3E(),
-                      ),
-                    ),
-                  ),
-                  errorWidget: (context, url, error) => Container(
-                    color: Colors.grey.withOpacity(0.2),
-                    child: const Icon(Icons.broken_image, size: 32),
-                  ),
-                )
-              : Container(
-                  color: Colors.grey.withOpacity(0.2),
-                  child: const Icon(Icons.image, size: 32),
-                ),
-        ),
-      ),
-    );
-  }
-  Widget _buildAnimeInfo(Media item, ColorScheme colorScheme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          _truncateTitle(item.title ?? 'Unknown Title'),
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: colorScheme.onSurface,
-            height: 1.2,
-          ),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            _buildInfoChip(
-              icon: Icons.play_circle_outline,
-              text: '${item.episodes ?? 0} ${isManga ? 'ch' : 'eps'} ',
-              colorScheme: colorScheme,
-            ),
-            const SizedBox(width: 8),
-            if (item.status != null)
-              _buildInfoChip(
-                icon: Icons.circle,
-                text: _formatStatus(item.status!),
-                colorScheme: colorScheme,
-                isStatus: true,
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (item.genres != null && item.genres!.isNotEmpty) ...[
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: item.genres!
-                .take(2)
-                .map((genre) => _buildGenreTag(genre, colorScheme))
-                .toList(),
-          ),
-        ],
-      ],
-    );
-  }
-  Widget _buildInfoChip({
-    required IconData icon,
-    required String text,
-    required ColorScheme colorScheme,
-    bool isStatus = false,
-  }) {
-    Color chipColor = isStatus
-        ? _getStatusColor(text, colorScheme)
-        : colorScheme.primaryContainer.withOpacity(0.8);
-    Color textColor = isStatus
-        ? _getStatusTextColor(text, colorScheme)
-        : colorScheme.onPrimaryContainer;
+}
+
+class _MetaBadge extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final ColorScheme cs;
+  final bool isAccent;
+
+  const _MetaBadge({
+    required this.label,
+    required this.cs,
+    this.icon,
+    this.isAccent = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
-        color: chipColor,
-        borderRadius: BorderRadius.circular(8),
+        color: isAccent
+            ? cs.primary.withValues(alpha: 0.14)
+            : cs.surfaceContainerHigh.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 12,
-            color: textColor,
-          ),
-          const SizedBox(width: 4),
+          if (icon != null) ...[
+            Icon(
+              icon,
+              size: 12,
+              color: isAccent ? cs.primary : cs.onSurfaceVariant,
+            ),
+            const SizedBox(width: 4),
+          ],
           Text(
-            text,
+            label,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: textColor,
+              color: isAccent ? cs.primary : cs.onSurfaceVariant,
             ),
           ),
         ],
       ),
     );
-  }
-  Widget _buildGenreTag(String genre, ColorScheme colorScheme) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer.withOpacity(0.6),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: colorScheme.outline.withOpacity(0.1),
-        ),
-      ),
-      child: Text(
-        genre,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w500,
-          color: colorScheme.onSecondaryContainer,
-        ),
-      ),
-    );
-  }
-  Widget _buildRatingBadge(Media item, ColorScheme colorScheme) {
-    if (item.rating == null) return const SizedBox.shrink();
-    return Positioned(
-      top: 12,
-      right: 12,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.7),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.star_rounded,
-              size: 14,
-              color: Colors.amber.shade400,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              item.rating!,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-  String _truncateTitle(String title) {
-    return title.length > 45 ? '${title.substring(0, 42)}...' : title;
-  }
-  String _formatStatus(String status) {
-    switch (status.toLowerCase()) {
-      case 'completed':
-        return 'Complete';
-      case 'ongoing':
-        return 'Ongoing';
-      case 'upcoming':
-        return 'Upcoming';
-      default:
-        return status;
-    }
-  }
-  Color _getStatusColor(String status, ColorScheme colorScheme) {
-    switch (status.toLowerCase()) {
-      case 'complete':
-        return Colors.green.withOpacity(0.8);
-      case 'ongoing':
-        return Colors.blue.withOpacity(0.8);
-      case 'upcoming':
-        return Colors.orange.withOpacity(0.8);
-      default:
-        return colorScheme.primaryContainer.withOpacity(0.8);
-    }
-  }
-  Color _getStatusTextColor(String status, ColorScheme colorScheme) {
-    switch (status.toLowerCase()) {
-      case 'complete':
-        return Colors.green.shade800;
-      case 'ongoing':
-        return Colors.blue.shade800;
-      case 'upcoming':
-        return Colors.orange.shade800;
-      default:
-        return colorScheme.onPrimaryContainer;
-    }
   }
 }

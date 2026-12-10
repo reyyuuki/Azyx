@@ -1,61 +1,99 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:ionicons/ionicons.dart';
+
 class FilterBottomSheet extends StatefulWidget {
   final bool isManga;
   final Function(Map<String, dynamic>) onApplyFilters;
   final Map<String, dynamic>? initialFilters;
+
   const FilterBottomSheet({
     super.key,
     required this.isManga,
     required this.onApplyFilters,
     this.initialFilters,
   });
+
   @override
   State<FilterBottomSheet> createState() => _FilterBottomSheetState();
 }
-class _FilterBottomSheetState extends State<FilterBottomSheet>
-    with TickerProviderStateMixin {
+
+class _FilterBottomSheetState extends State<FilterBottomSheet> {
   String? selectedFormat;
   String? selectedStatus;
   String? selectedSeason;
   int? selectedSeasonYear;
+  String? selectedCountry;
+  String? selectedSource;
+  int? selectedMinScore;
+  bool isAdult = false;
+  bool excludeMode = false;
   List<String> selectedGenres = [];
+  List<String> excludedGenres = [];
   List<String> selectedTags = [];
+  List<String> excludedTags = [];
   String selectedSort = 'POPULARITY_DESC';
-  late AnimationController _animationController;
-  late Animation<double> _slideAnimation;
-  late Animation<double> _fadeAnimation;
-  final List<String> animeFormats = [
+
+  static const List<String> animeFormats = [
     'TV',
     'TV_SHORT',
     'MOVIE',
     'SPECIAL',
     'OVA',
     'ONA',
-    'MUSIC'
+    'MUSIC',
   ];
-  final List<String> mangaFormats = ['MANGA', 'LIGHT_NOVEL', 'ONE_SHOT'];
-  final List<String> statusOptions = [
+
+  static const List<String> mangaFormats = ['MANGA', 'NOVEL', 'ONE_SHOT'];
+
+  static const List<String> statusOptions = [
     'FINISHED',
     'RELEASING',
     'NOT_YET_RELEASED',
+    'HIATUS',
     'CANCELLED',
-    'HIATUS'
   ];
-  final List<String> seasonOptions = ['WINTER', 'SPRING', 'SUMMER', 'FALL'];
-  final Map<String, String> sortOptions = {
+
+  static const List<String> seasonOptions = [
+    'WINTER',
+    'SPRING',
+    'SUMMER',
+    'FALL',
+  ];
+
+  static const Map<String, String> sortOptions = {
     'POPULARITY_DESC': 'Most Popular',
+    'POPULARITY': 'Least Popular',
     'SCORE_DESC': 'Highest Rated',
+    'SCORE': 'Lowest Rated',
     'TRENDING_DESC': 'Trending',
     'START_DATE_DESC': 'Newest',
     'START_DATE': 'Oldest',
-    'TITLE_ROMAJI': 'A-Z',
-    'TITLE_ROMAJI_DESC': 'Z-A',
+    'TITLE_ROMAJI': 'Title A-Z',
+    'TITLE_ROMAJI_DESC': 'Title Z-A',
     'FAVOURITES_DESC': 'Most Favorited',
     'UPDATED_AT_DESC': 'Recently Updated',
   };
-  final List<String> commonGenres = [
+
+  static const Map<String, String> countryOptions = {
+    'JP': 'Japan',
+    'KR': 'South Korea',
+    'CN': 'China',
+    'TW': 'Taiwan',
+  };
+
+  static const Map<String, String> sourceOptions = {
+    'ORIGINAL': 'Original',
+    'MANGA': 'Manga',
+    'LIGHT_NOVEL': 'Light Novel',
+    'WEB_NOVEL': 'Web Novel',
+    'VISUAL_NOVEL': 'Visual Novel',
+    'VIDEO_GAME': 'Video Game',
+    'OTHER': 'Other',
+  };
+
+  static const List<int> scoreOptions = [60, 70, 80, 90];
+
+  static const List<String> commonGenres = [
     'Action',
     'Adventure',
     'Comedy',
@@ -73,9 +111,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet>
     'Slice of Life',
     'Sports',
     'Supernatural',
-    'Thriller'
+    'Thriller',
   ];
-  final List<String> commonTags = [
+
+  static const List<String> commonTags = [
     'School',
     'Demons',
     'Magic',
@@ -83,9 +122,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet>
     'Police',
     'Vampires',
     'Aliens',
-    'Animals',
-    'Cooking',
-    'Dancing',
+    'Isekai',
+    'Reincarnation',
     'Delinquents',
     'Dragons',
     'Friendship',
@@ -105,223 +143,500 @@ class _FilterBottomSheetState extends State<FilterBottomSheet>
     'Time Travel',
     'Tragedy',
     'War',
-    'Zombies'
+    'Zombies',
   ];
+
   @override
   void initState() {
     super.initState();
     _initializeFilters();
-    _setupAnimations();
   }
+
   void _initializeFilters() {
-    if (widget.initialFilters != null) {
-      final filters = widget.initialFilters!;
-      selectedFormat = filters['format'];
-      selectedStatus = filters['status'];
-      selectedSeason = filters['season'];
-      selectedSeasonYear = filters['seasonYear'];
-      selectedGenres = List<String>.from(filters['genres'] ?? []);
-      selectedTags = List<String>.from(filters['tags'] ?? []);
-      selectedSort = filters['sort']?.first ?? 'POPULARITY_DESC';
+    final filters = widget.initialFilters;
+    if (filters == null) return;
+    selectedFormat = filters['format'];
+    selectedStatus = filters['status'];
+    selectedSeason = filters['season'];
+    selectedSeasonYear = filters['seasonYear'];
+    selectedCountry = filters['country'];
+    selectedSource = filters['source'];
+    selectedMinScore = filters['minScore'];
+    isAdult = filters['isAdult'] == true;
+    selectedGenres = List<String>.from(filters['genres'] ?? []);
+    excludedGenres = List<String>.from(filters['excludeGenres'] ?? []);
+    selectedTags = List<String>.from(filters['tags'] ?? []);
+    excludedTags = List<String>.from(filters['excludeTags'] ?? []);
+    selectedSort =
+        (filters['sort'] as List?)?.first?.toString() ?? 'POPULARITY_DESC';
+  }
+
+  int get _activeCount {
+    int count = 0;
+    if (selectedFormat != null) count++;
+    if (selectedStatus != null) count++;
+    if (selectedSeason != null) count++;
+    if (selectedSeasonYear != null) count++;
+    if (selectedCountry != null) count++;
+    if (selectedSource != null) count++;
+    if (selectedMinScore != null) count++;
+    if (isAdult) count++;
+    if (selectedSort != 'POPULARITY_DESC') count++;
+    if (selectedGenres.isNotEmpty) count++;
+    if (excludedGenres.isNotEmpty) count++;
+    if (selectedTags.isNotEmpty) count++;
+    if (excludedTags.isNotEmpty) count++;
+    return count;
+  }
+
+  String _formatLabel(String raw) {
+    if (widget.isManga) {
+      return switch (raw) {
+        'MANGA' => 'Manga',
+        'NOVEL' => 'Light Novel',
+        'ONE_SHOT' => 'One Shot',
+        _ => raw.replaceAll('_', ' '),
+      };
     }
+    return switch (raw) {
+      'TV' => 'TV Show',
+      'TV_SHORT' => 'TV Short',
+      'MOVIE' => 'Movie',
+      'SPECIAL' => 'Special',
+      'OVA' => 'OVA',
+      'ONA' => 'ONA',
+      'MUSIC' => 'Music',
+      _ => raw.replaceAll('_', ' '),
+    };
   }
-  void _setupAnimations() {
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 600),
-      vsync: this,
-    );
-    _slideAnimation = Tween<double>(
-      begin: 1.0,
-      end: 0.0,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeOutCubic,
-    ));
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: const Interval(0.3, 1.0, curve: Curves.easeOut),
-    ));
-    _animationController.forward();
+
+  String _statusLabel(String raw) {
+    return switch (raw) {
+      'FINISHED' => 'Finished',
+      'RELEASING' => widget.isManga ? 'Releasing' : 'Airing',
+      'NOT_YET_RELEASED' =>
+        widget.isManga ? 'Not Yet Released' : 'Not Yet Aired',
+      'HIATUS' => 'Hiatus',
+      'CANCELLED' => 'Cancelled',
+      _ => raw.replaceAll('_', ' '),
+    };
   }
-  @override
-  void dispose() {
-    _animationController.dispose();
-    super.dispose();
+
+  void _resetAll() {
+    HapticFeedback.lightImpact();
+    setState(() {
+      selectedFormat = null;
+      selectedStatus = null;
+      selectedSeason = null;
+      selectedSeasonYear = null;
+      selectedCountry = null;
+      selectedSource = null;
+      selectedMinScore = null;
+      isAdult = false;
+      excludeMode = false;
+      selectedGenres.clear();
+      excludedGenres.clear();
+      selectedTags.clear();
+      excludedTags.clear();
+      selectedSort = 'POPULARITY_DESC';
+    });
   }
+
+  void _apply() {
+    HapticFeedback.mediumImpact();
+    final filters = <String, dynamic>{};
+    if (selectedFormat != null) filters['format'] = selectedFormat;
+    if (selectedStatus != null) filters['status'] = selectedStatus;
+    if (selectedSeason != null) filters['season'] = selectedSeason;
+    if (selectedSeasonYear != null) filters['seasonYear'] = selectedSeasonYear;
+    if (selectedCountry != null) filters['country'] = selectedCountry;
+    if (selectedSource != null) filters['source'] = selectedSource;
+    if (selectedMinScore != null) filters['minScore'] = selectedMinScore;
+    if (isAdult) filters['isAdult'] = true;
+    if (selectedGenres.isNotEmpty) filters['genres'] = selectedGenres;
+    if (excludedGenres.isNotEmpty) filters['excludeGenres'] = excludedGenres;
+    if (selectedTags.isNotEmpty) filters['tags'] = selectedTags;
+    if (excludedTags.isNotEmpty) filters['excludeTags'] = excludedTags;
+    filters['sort'] = [selectedSort];
+    widget.onApplyFilters(filters);
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final screenHeight = MediaQuery.of(context).size.height;
-    return AnimatedBuilder(
-      animation: _animationController,
-      builder: (context, child) {
-        return Transform.translate(
-          offset: Offset(0, screenHeight * _slideAnimation.value * 0.3),
-          child: Opacity(
-            opacity: _fadeAnimation.value,
-            child: Container(
-              height: screenHeight * 0.9,
-              decoration: BoxDecoration(
-                color: colorScheme.surface,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(28),
-                  topRight: Radius.circular(28),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 20,
-                    offset: const Offset(0, -5),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  _buildHeader(context),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildAnimatedSection(_buildSortSection(context), 0),
-                          _buildAnimatedSection(
-                              _buildFormatSection(context), 1),
-                          _buildAnimatedSection(
-                              _buildStatusSection(context), 2),
-                          if (!widget.isManga)
-                            _buildAnimatedSection(
-                                _buildSeasonSection(context), 3),
-                          _buildAnimatedSection(
-                              _buildGenresSection(context), 4),
-                          _buildAnimatedSection(_buildTagsSection(context), 5),
-                          const SizedBox(height: 120),
-                        ],
-                      ),
-                    ),
-                  ),
-                  _buildBottomActions(context),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-  Widget _buildAnimatedSection(Widget child, int index) {
-    return TweenAnimationBuilder<double>(
-      duration: Duration(milliseconds: 300 + (index * 100)),
-      tween: Tween(begin: 0.0, end: 1.0),
-      builder: (context, value, child) {
-        return Transform.translate(
-          offset: Offset(0, 20 * (1 - value)),
-          child: Opacity(
-            opacity: value,
-            child: child,
-          ),
-        );
-      },
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 32),
-        child: child,
-      ),
-    );
-  }
-  Widget _buildHeader(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            colorScheme.primary.withOpacity(0.08),
-            colorScheme.secondary.withOpacity(0.04),
-          ],
-        ),
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(28),
-          topRight: Radius.circular(28),
-        ),
+    final cs = Theme.of(context).colorScheme;
+    final formats = widget.isManga ? mangaFormats : animeFormats;
+    final currentYear = DateTime.now().year + 1;
+    final years = List<int>.generate(currentYear - 1989, (i) => currentYear - i);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.78,
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 48,
-            height: 4,
-            decoration: BoxDecoration(
-              color: colorScheme.outline.withOpacity(0.3),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      colorScheme.primary,
-                      colorScheme.primary.withOpacity(0.8),
+          Flexible(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionHeader(cs, 'Sort By'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: sortOptions.entries.map((entry) {
+                      final isSelected = selectedSort == entry.key;
+                      return _FilterPill(
+                        label: entry.value,
+                        isSelected: isSelected,
+                        onTap: () => setState(() => selectedSort = entry.key),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  _sectionHeader(cs, 'Format'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: formats.map((f) {
+                      final isSelected = selectedFormat == f;
+                      return _FilterPill(
+                        label: _formatLabel(f),
+                        isSelected: isSelected,
+                        onTap: () => setState(
+                          () => selectedFormat = isSelected ? null : f,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  _sectionHeader(cs, 'Status'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: statusOptions.map((s) {
+                      final isSelected = selectedStatus == s;
+                      return _FilterPill(
+                        label: _statusLabel(s),
+                        isSelected: isSelected,
+                        onTap: () => setState(
+                          () => selectedStatus = isSelected ? null : s,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  if (!widget.isManga) ...[
+                    const SizedBox(height: 20),
+                    _sectionHeader(cs, 'Season'),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: seasonOptions.map((s) {
+                        final isSelected = selectedSeason == s;
+                        final label = s[0] + s.substring(1).toLowerCase();
+                        return _FilterPill(
+                          label: label,
+                          isSelected: isSelected,
+                          onTap: () => setState(
+                            () => selectedSeason = isSelected ? null : s,
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 20),
+                    _sectionHeader(cs, 'Year'),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 36,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        itemCount: years.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (_, index) {
+                          final y = years[index];
+                          final isSelected = selectedSeasonYear == y;
+                          return _FilterPill(
+                            label: '$y',
+                            isSelected: isSelected,
+                            onTap: () => setState(
+                              () => selectedSeasonYear = isSelected ? null : y,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  _sectionHeader(cs, 'Country of Origin'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: countryOptions.entries.map((entry) {
+                      final isSelected = selectedCountry == entry.key;
+                      return _FilterPill(
+                        label: entry.value,
+                        isSelected: isSelected,
+                        onTap: () => setState(
+                          () => selectedCountry = isSelected ? null : entry.key,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  _sectionHeader(cs, 'Source Material'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: sourceOptions.entries.map((entry) {
+                      final isSelected = selectedSource == entry.key;
+                      return _FilterPill(
+                        label: entry.value,
+                        isSelected: isSelected,
+                        onTap: () => setState(
+                          () => selectedSource = isSelected ? null : entry.key,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  _sectionHeader(cs, 'Minimum Score'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _FilterPill(
+                        label: 'Any',
+                        isSelected: selectedMinScore == null,
+                        onTap: () => setState(() => selectedMinScore = null),
+                      ),
+                      ...scoreOptions.map((score) {
+                        final isSelected = selectedMinScore == score;
+                        return _FilterPill(
+                          label: '$score%+',
+                          isSelected: isSelected,
+                          onTap: () => setState(
+                            () => selectedMinScore = isSelected ? null : score,
+                          ),
+                        );
+                      }),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colorScheme.primary.withOpacity(0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _sectionHeader(cs, 'Genres'),
+                      InkWell(
+                        onTap: () => setState(() => excludeMode = !excludeMode),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: excludeMode
+                                ? cs.error.withValues(alpha: 0.14)
+                                : cs.surfaceContainerHighest.withValues(
+                                    alpha: 0.35,
+                                  ),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: excludeMode
+                                  ? cs.error.withValues(alpha: 0.45)
+                                  : cs.outlineVariant.withValues(alpha: 0.18),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Text(
+                            excludeMode ? 'Mode: Exclude' : 'Mode: Include',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color:
+                                  excludeMode ? cs.error : cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: commonGenres.map((g) {
+                      final isIncluded = selectedGenres.contains(g);
+                      final isExcluded = excludedGenres.contains(g);
+                      return _FilterPill(
+                        label: isExcluded ? '- $g' : g,
+                        isSelected: isIncluded || isExcluded,
+                        isDestructive: isExcluded,
+                        onTap: () {
+                          setState(() {
+                            if (excludeMode) {
+                              selectedGenres.remove(g);
+                              if (isExcluded) {
+                                excludedGenres.remove(g);
+                              } else {
+                                excludedGenres.add(g);
+                              }
+                            } else {
+                              excludedGenres.remove(g);
+                              if (isIncluded) {
+                                selectedGenres.remove(g);
+                              } else {
+                                selectedGenres.add(g);
+                              }
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  _sectionHeader(cs, 'Tags'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: commonTags.map((t) {
+                      final isIncluded = selectedTags.contains(t);
+                      final isExcluded = excludedTags.contains(t);
+                      return _FilterPill(
+                        label: isExcluded ? '- $t' : t,
+                        isSelected: isIncluded || isExcluded,
+                        isDestructive: isExcluded,
+                        onTap: () {
+                          setState(() {
+                            if (excludeMode) {
+                              selectedTags.remove(t);
+                              if (isExcluded) {
+                                excludedTags.remove(t);
+                              } else {
+                                excludedTags.add(t);
+                              }
+                            } else {
+                              excludedTags.remove(t);
+                              if (isIncluded) {
+                                selectedTags.remove(t);
+                              } else {
+                                selectedTags.add(t);
+                              }
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
                     ),
-                  ],
-                ),
-                child: Icon(
-                  Ionicons.options,
-                  color: colorScheme.onPrimary,
-                  size: 24,
-                ),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: cs.outlineVariant.withValues(alpha: 0.16),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Include 18+ Content',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: cs.onSurface,
+                                ),
+                              ),
+                              Text(
+                                'Show adult-rated titles in results',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: isAdult,
+                          activeTrackColor: cs.primary,
+                          onChanged: (v) => setState(() => isAdult = v),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 20),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${widget.isManga ? 'Manga' : 'Anime'} Filters',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                        letterSpacing: -0.5,
-                      ),
+                child: ElevatedButton.icon(
+                  onPressed: _apply,
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: Text(
+                    _activeCount > 0
+                        ? 'Apply Filters ($_activeCount)'
+                        : 'Apply Filters',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Refine your search results',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: colorScheme.onSurface.withOpacity(0.7),
-                        fontWeight: FontWeight.w500,
-                      ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: cs.primary,
+                    foregroundColor: cs.onPrimary,
+                    elevation: 0,
+                    minimumSize: const Size.fromHeight(46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  ],
+                  ),
                 ),
               ),
-              Container(
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: Icon(
-                    Ionicons.close,
-                    color: colorScheme.onSurface.withOpacity(0.7),
+              const SizedBox(width: 10),
+              InkWell(
+                onTap: _resetAll,
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.2),
+                      width: 0.8,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.refresh_rounded,
+                    color: cs.onSurfaceVariant,
+                    size: 20,
                   ),
                 ),
               ),
@@ -331,465 +646,64 @@ class _FilterBottomSheetState extends State<FilterBottomSheet>
       ),
     );
   }
-  Widget _buildSectionTitle(String title, IconData icon) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: colorScheme.primary.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            icon,
-            size: 16,
-            color: colorScheme.primary,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-          ),
-        ),
-      ],
+
+  Widget _sectionHeader(ColorScheme cs, String title) {
+    return Text(
+      title.toUpperCase(),
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.0,
+        color: cs.primary,
+      ),
     );
   }
-  Widget _buildSortSection(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionTitle('Sort By', Ionicons.funnel),
-        const SizedBox(height: 16),
-        Container(
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: colorScheme.outline.withOpacity(0.1),
-            ),
-          ),
-          child: DropdownButtonFormField<String>(
-            value: selectedSort,
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              contentPadding:
-                  EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            ),
-            items: sortOptions.entries.map((entry) {
-              return DropdownMenuItem(
-                value: entry.key,
-                child: Text(
-                  entry.value,
-                  style: TextStyle(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              );
-            }).toList(),
-            onChanged: (value) {
-              setState(() {
-                selectedSort = value!;
-              });
-            },
-          ),
-        ),
-      ],
-    );
-  }
-  Widget _buildFormatSection(BuildContext context) {
-    final formats = widget.isManga ? mangaFormats : animeFormats;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionTitle('Format', Ionicons.film),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: formats.map((format) {
-            final isSelected = selectedFormat == format;
-            return _buildSelectableChip(
-              format.replaceAll('_', ' '),
-              isSelected,
-              () {
-                setState(() {
-                  selectedFormat = isSelected ? null : format;
-                });
-              },
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-  Widget _buildStatusSection(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionTitle('Status', Ionicons.radio_button_on),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: statusOptions.map((status) {
-            final isSelected = selectedStatus == status;
-            return _buildSelectableChip(
-              status.replaceAll('_', ' '),
-              isSelected,
-              () {
-                setState(() {
-                  selectedStatus = isSelected ? null : status;
-                });
-              },
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-  Widget _buildSeasonSection(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionTitle('Season & Year', Ionicons.calendar),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: colorScheme.outline.withOpacity(0.1),
-                  ),
-                ),
-                child: DropdownButtonFormField<String>(
-                  value: selectedSeason,
-                  hint: Text(
-                    'Season',
-                    style: TextStyle(
-                      color: colorScheme.onSurface.withOpacity(0.6),
-                    ),
-                  ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  ),
-                  items: seasonOptions.map((season) {
-                    return DropdownMenuItem(
-                      value: season,
-                      child: Text(season),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      selectedSeason = value;
-                    });
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: colorScheme.outline.withOpacity(0.1),
-                  ),
-                ),
-                child: TextFormField(
-                  decoration: InputDecoration(
-                    hintText: 'Year',
-                    hintStyle: TextStyle(
-                      color: colorScheme.onSurface.withOpacity(0.6),
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 16),
-                  ),
-                  keyboardType: TextInputType.number,
-                  onChanged: (value) {
-                    selectedSeasonYear = int.tryParse(value);
-                  },
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-  Widget _buildGenresSection(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionTitle('Genres', Ionicons.library),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: commonGenres.map((genre) {
-            final isSelected = selectedGenres.contains(genre);
-            return _buildSelectableChip(
-              genre,
-              isSelected,
-              () {
-                setState(() {
-                  if (isSelected) {
-                    selectedGenres.remove(genre);
-                  } else {
-                    selectedGenres.add(genre);
-                  }
-                });
-              },
-              isSmall: true,
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-  Widget _buildTagsSection(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionTitle('Tags', Ionicons.pricetag),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: commonTags.map((tag) {
-            final isSelected = selectedTags.contains(tag);
-            return _buildSelectableChip(
-              tag,
-              isSelected,
-              () {
-                setState(() {
-                  if (isSelected) {
-                    selectedTags.remove(tag);
-                  } else {
-                    selectedTags.add(tag);
-                  }
-                });
-              },
-              isSmall: true,
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-  Widget _buildSelectableChip(String label, bool isSelected, VoidCallback onTap,
-      {bool isSmall = false}) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onTap();
-      },
+}
+
+class _FilterPill extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final bool isDestructive;
+  final VoidCallback onTap;
+
+  const _FilterPill({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+    this.isDestructive = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final activeColor = isDestructive ? cs.error : cs.primary;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(11),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: EdgeInsets.symmetric(
-          horizontal: isSmall ? 12 : 16,
-          vertical: isSmall ? 8 : 12,
-        ),
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          gradient: isSelected
-              ? LinearGradient(
-                  colors: [
-                    colorScheme.primary,
-                    colorScheme.primary.withOpacity(0.8),
-                  ],
-                )
-              : null,
-          color: isSelected ? null : colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(isSmall ? 16 : 20),
+          color: isSelected
+              ? activeColor.withValues(alpha: 0.16)
+              : cs.surfaceContainerHighest.withValues(alpha: 0.3),
+          borderRadius: BorderRadius.circular(11),
           border: Border.all(
             color: isSelected
-                ? colorScheme.primary
-                : colorScheme.outline.withOpacity(0.1),
+                ? activeColor.withValues(alpha: 0.6)
+                : cs.outlineVariant.withValues(alpha: 0.16),
+            width: isSelected ? 1.0 : 0.7,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: colorScheme.primary.withOpacity(0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
-            fontWeight: FontWeight.w600,
-            fontSize: isSmall ? 12 : 14,
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? activeColor : cs.onSurfaceVariant,
           ),
         ),
       ),
     );
   }
-  Widget _buildBottomActions(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        border: Border(
-          top: BorderSide(
-            color: colorScheme.outline.withOpacity(0.1),
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: OutlinedButton(
-              onPressed: _clearFilters,
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                side: BorderSide(
-                  color: colorScheme.outline.withOpacity(0.3),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Ionicons.refresh_outline,
-                    size: 20,
-                    color: colorScheme.onSurface.withOpacity(0.7),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Clear All',
-                    style: TextStyle(
-                      color: colorScheme.onSurface.withOpacity(0.7),
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            flex: 2,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    colorScheme.primary,
-                    colorScheme.primary.withOpacity(0.8),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: colorScheme.primary.withOpacity(0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: ElevatedButton(
-                onPressed: _applyFilters,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  shadowColor: Colors.transparent,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Ionicons.checkmark_circle,
-                      size: 20,
-                      color: colorScheme.onPrimary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Apply Filters',
-                      style: TextStyle(
-                        color: colorScheme.onPrimary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  void _clearFilters() {
-    HapticFeedback.lightImpact();
-    setState(() {
-      selectedFormat = null;
-      selectedStatus = null;
-      selectedSeason = null;
-      selectedSeasonYear = null;
-      selectedGenres.clear();
-      selectedTags.clear();
-      selectedSort = 'POPULARITY_DESC';
-    });
-  }
-  void _applyFilters() {
-    HapticFeedback.lightImpact();
-    final filters = <String, dynamic>{
-      'sort': [selectedSort],
-      if (selectedFormat != null) 'format': selectedFormat,
-      if (selectedStatus != null) 'status': selectedStatus,
-      if (selectedSeason != null) 'season': selectedSeason,
-      if (selectedSeasonYear != null) 'seasonYear': selectedSeasonYear,
-      if (selectedGenres.isNotEmpty) 'genres': selectedGenres,
-      if (selectedTags.isNotEmpty) 'tags': selectedTags,
-    };
-    widget.onApplyFilters(filters);
-    Navigator.pop(context);
-  }
-}
-void showFilterBottomSheet(
-  BuildContext context,
-  bool isManga,
-  Function(Map<String, dynamic>) onApplyFilters, {
-  Map<String, dynamic>? initialFilters,
-}) {
-  showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (context) {
-      return FilterBottomSheet(
-        isManga: isManga,
-        onApplyFilters: onApplyFilters,
-        initialFilters: initialFilters,
-      );
-    },
-  );
 }
