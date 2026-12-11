@@ -467,6 +467,9 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
                                         mediaTitle: title.value,
                                         mediaPoster: image.value,
                                         isManga: true,
+                                        mediaYear: CommentsSection.resolveYear(
+                                          startDate: mediaData.value.startDate,
+                                        ),
                                       )
                                     else
                                       Padding(

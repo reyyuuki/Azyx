@@ -15,13 +15,27 @@ class CommentsSection extends StatefulWidget {
   final String mediaTitle;
   final String mediaPoster;
   final bool isManga;
+  final int? mediaYear;
+
   const CommentsSection({
     super.key,
     required this.mediaId,
     required this.mediaTitle,
     required this.mediaPoster,
     required this.isManga,
+    this.mediaYear,
   });
+
+  static int? resolveYear({int? year, String? startDate}) {
+    if (year != null && year > 0) return year;
+    if (startDate == null || startDate.trim().isEmpty) return null;
+    final match = RegExp(r'\b(19|20)\d{2}\b').firstMatch(startDate);
+    if (match != null) {
+      return int.tryParse(match.group(0)!);
+    }
+    return null;
+  }
+
   @override
   State<CommentsSection> createState() => _CommentsSectionState();
 }
@@ -178,6 +192,7 @@ class _CommentsSectionState extends State<CommentsSection> {
           poster: widget.mediaPoster,
           mediaType: mediaType,
           content: text,
+          mediaYear: widget.mediaYear,
           tag: 'General',
           parentId: parentCommentId,
         );
@@ -196,6 +211,7 @@ class _CommentsSectionState extends State<CommentsSection> {
           poster: widget.mediaPoster,
           mediaType: mediaType,
           content: text,
+          mediaYear: widget.mediaYear,
           tag: _selectedTag.value,
         );
         if (newComment != null) {
@@ -282,8 +298,13 @@ class _CommentsSectionState extends State<CommentsSection> {
       return;
     }
     final colors = Theme.of(context).colorScheme;
-    const reasons = ['Spam', 'Spoilers', 'Harassment', 'Off-topic'];
-    String selectedReason = reasons.first;
+    const reasons = <(String, String)>[
+      ('Spam', 'spam'),
+      ('Spoilers', 'spoiler'),
+      ('Harassment', 'harassment'),
+      ('Off-topic', 'off_topic'),
+    ];
+    String selectedReason = reasons.first.$2;
     final notesCtrl = TextEditingController();
 
     final submitted = await showDialog<bool>(
@@ -299,8 +320,8 @@ class _CommentsSectionState extends State<CommentsSection> {
                 (r) => RadioListTile<String>(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  title: Text(r),
-                  value: r,
+                  title: Text(r.$1),
+                  value: r.$2,
                   groupValue: selectedReason,
                   onChanged: (v) {
                     if (v != null) setDialogState(() => selectedReason = v);

@@ -535,6 +535,12 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                             media.image ??
                                             '',
                                         isManga: false,
+                                        mediaYear: CommentsSection.resolveYear(
+                                          year:
+                                              media.seasonYear ??
+                                              media.startYear,
+                                          startDate: media.startDate,
+                                        ),
                                       )
                                     else
                                       Padding(

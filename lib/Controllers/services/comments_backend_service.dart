@@ -23,6 +23,12 @@ class CommentsBackendService extends GetxController {
   String? get currentUsername => serviceHandler.userData.value.name;
   String? get currentUserAvatar => serviceHandler.userData.value.avatar;
   String get _clientType => serviceHandler.serviceType.value.name;
+
+  String? get _anilistToken {
+    final token = AuthKeys.anilistToken.get<String>('');
+    return token.isNotEmpty ? token : null;
+  }
+
   Future<String?> get _authToken async {
     final type = serviceHandler.serviceType.value;
     switch (type) {
@@ -33,6 +39,24 @@ class CommentsBackendService extends GetxController {
       case ServicesType.simkl:
         return AuthKeys.simklAuthToken.get<String>('');
     }
+  }
+
+  Map<String, dynamic> _authPayload(String? token, String? anilistToken) => {
+    if (token != null && token.isNotEmpty) 'access_token': token,
+    if (token != null && token.isNotEmpty) 'token': token,
+    if (anilistToken != null && anilistToken.isNotEmpty)
+      'anilist_token': anilistToken,
+  };
+
+  String _normalizeReportReason(String reason) {
+    final normalized = reason.trim().toLowerCase().replaceAll('-', '_');
+    return switch (normalized) {
+      'spam' => 'spam',
+      'spoiler' || 'spoilers' => 'spoiler',
+      'harassment' => 'harassment',
+      'off_topic' || 'off topic' => 'off_topic',
+      _ => normalized,
+    };
   }
 
   Future<List<Comment>> fetchComments(
@@ -110,11 +134,13 @@ class CommentsBackendService extends GetxController {
     required String poster,
     required String mediaType,
     required String content,
+    int? mediaYear,
     String tag = 'General',
     int? parentId,
   }) async {
     if (currentUserId == null) return null;
     final token = await _authToken;
+    final anilistToken = _anilistToken;
     try {
       final body = {
         'action': 'create',
@@ -129,12 +155,11 @@ class CommentsBackendService extends GetxController {
           'media_id': mediaId,
           'type': mediaType,
           'title': title,
-          'year': 2025,
+          'year': mediaYear ?? DateTime.now().year,
           'poster': poster,
         },
         'tag': tag,
-        if (token != null && token.isNotEmpty) 'access_token': token,
-        if (token != null && token.isNotEmpty) 'token': token,
+        ..._authPayload(token, anilistToken),
         if (parentId != null) 'parent_id': parentId,
       };
       final response = await http.post(
@@ -159,7 +184,11 @@ class CommentsBackendService extends GetxController {
   }) async {
     if (currentUserId == null) return null;
     final token = await _authToken;
-    if (token == null || token.isEmpty) return null;
+    final anilistToken = _anilistToken;
+    if ((token == null || token.isEmpty) &&
+        (anilistToken == null || anilistToken.isEmpty)) {
+      return null;
+    }
     try {
       final response = await http.post(
         Uri.parse('$_baseUrl/comments'),
@@ -173,8 +202,7 @@ class CommentsBackendService extends GetxController {
             'username': currentUsername ?? 'AzyX User',
             if (currentUserAvatar != null) 'avatar': currentUserAvatar,
           },
-          'access_token': token,
-          'token': token,
+          ..._authPayload(token, anilistToken),
           'content': content,
         }),
       );
@@ -192,6 +220,7 @@ class CommentsBackendService extends GetxController {
   Future<bool> deleteComment({required int commentId}) async {
     if (currentUserId == null) return false;
     final token = await _authToken;
+    final anilistToken = _anilistToken;
     try {
       final response = await http.post(
         Uri.parse('$_baseUrl/comments'),
@@ -199,13 +228,13 @@ class CommentsBackendService extends GetxController {
         body: json.encode({
           'action': 'delete',
           'comment_id': commentId,
+          'client_type': _clientType,
           'user_info': {
             'user_id': currentUserId,
             'username': currentUsername ?? 'AzyX User',
             if (currentUserAvatar != null) 'avatar': currentUserAvatar,
           },
-          if (token != null && token.isNotEmpty) 'access_token': token,
-          if (token != null && token.isNotEmpty) 'token': token,
+          ..._authPayload(token, anilistToken),
         }),
       );
       return response.statusCode == 200;
@@ -220,6 +249,7 @@ class CommentsBackendService extends GetxController {
   }) async {
     if (currentUserId == null) return false;
     final token = await _authToken;
+    final anilistToken = _anilistToken;
     try {
       final response = await http.post(
         Uri.parse('$_baseUrl/reports'),
@@ -227,14 +257,14 @@ class CommentsBackendService extends GetxController {
         body: json.encode({
           'action': 'create',
           'comment_id': commentId,
+          'client_type': _clientType,
           'reporter_info': {
             'user_id': currentUserId,
             'username': currentUsername ?? 'AzyX User',
           },
-          'reason': reason,
+          'reason': _normalizeReportReason(reason),
           if (notes != null && notes.isNotEmpty) 'notes': notes,
-          if (token != null && token.isNotEmpty) 'access_token': token,
-          if (token != null && token.isNotEmpty) 'token': token,
+          ..._authPayload(token, anilistToken),
         }),
       );
       return response.statusCode == 201 || response.statusCode == 200;
@@ -247,14 +277,22 @@ class CommentsBackendService extends GetxController {
     required String voteType,
   }) async {
     if (currentUserId == null) return null;
+    final token = await _authToken;
+    final anilistToken = _anilistToken;
     try {
       final response = await http.post(
         Uri.parse('$_baseUrl/votes'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
           'comment_id': commentId,
-          'user_info': {'user_id': currentUserId},
+          'client_type': _clientType,
+          'user_info': {
+            'user_id': currentUserId,
+            'username': currentUsername ?? 'AzyX User',
+            if (currentUserAvatar != null) 'avatar': currentUserAvatar,
+          },
           'vote_type': voteType,
+          ..._authPayload(token, anilistToken),
         }),
       );
       if (response.statusCode == 200) {
