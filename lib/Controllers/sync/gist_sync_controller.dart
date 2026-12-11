@@ -38,7 +38,7 @@ class GithubOAuthBrowser extends InAppBrowser {
   }
 
   @override
-  FutureOr<NavigationActionPolicy?> shouldOverrideUrlLoading(
+  Future<NavigationActionPolicy?> shouldOverrideUrlLoading(
     NavigationAction navigationAction,
   ) async {
     final url = navigationAction.request.url;
