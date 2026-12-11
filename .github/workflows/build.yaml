@@ -160,7 +160,7 @@ jobs:
           tag: ${{ github.ref_name }}
 
   build-linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -174,7 +174,7 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build cmake maven clang mpv libgtk-3-dev libblkid-dev liblzma-dev pkg-config libmpv-dev webkit2gtk-4.1 libasound2-dev
+          sudo apt-get install -y ninja-build cmake maven clang mpv libgtk-3-dev libblkid-dev liblzma-dev pkg-config libmpv-dev webkit2gtk-4.1 libwpewebkit-1.0-dev libwpebackend-fdo-1.0-dev libasound2-dev
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -203,7 +203,13 @@ jobs:
         run: flutter pub get
 
       - name: Build Linux
-        run: flutter build linux --release
+        env:
+          CFLAGS: -Wno-unknown-warning-option
+          CXXFLAGS: -Wno-unknown-warning-option
+        run: |
+          PUB_CACHE_DIR="${PUB_CACHE:-$HOME/.pub-cache}"
+          find "$PUB_CACHE_DIR" -path "*/flutter_inappwebview_linux*/linux/CMakeLists.txt" -exec sed -i 's/-Wno-deprecated-literal-operator//g' {} + || true
+          flutter build linux --release
 
     
       - name: Debug directory structure
