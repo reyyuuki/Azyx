@@ -38,7 +38,7 @@ class GithubOAuthBrowser extends InAppBrowser {
   }
 
   @override
-  FutureOr<NavigationActionPolicy?> shouldOverrideUrlLoading(
+  Future<NavigationActionPolicy?> shouldOverrideUrlLoading(
     NavigationAction navigationAction,
   ) async {
     final url = navigationAction.request.url;
@@ -53,7 +53,7 @@ class GithubOAuthBrowser extends InAppBrowser {
         return NavigationActionPolicy.CANCEL;
       }
     }
-    return super.shouldOverrideUrlLoading(navigationAction);
+    return await super.shouldOverrideUrlLoading(navigationAction);
   }
 
   void _checkUrl(WebUri? url) {
@@ -294,7 +294,9 @@ class GistSyncController extends GetxController {
       lastSyncStatus.value = 'Syncing...';
 
       final cloudFiles = await _service.downloadAllCloudFiles();
-      log('[GistSyncController] Fetched ${cloudFiles.length} cloud files from Gist: ${cloudFiles.keys.toList()}');
+      log(
+        '[GistSyncController] Fetched ${cloudFiles.length} cloud files from Gist: ${cloudFiles.keys.toList()}',
+      );
       final Map<String, String> uploadPayload = {};
 
       if (syncHistory.value) {
@@ -464,7 +466,8 @@ class GistSyncController extends GetxController {
         final localCategories = isar.categorys.where().findAllSync();
         for (var cat in localCategories) {
           if (cat.name != null && cat.name!.isNotEmpty) {
-            final key = '${cat.isManga ? "manga" : "anime"}_${cat.name!.toLowerCase()}';
+            final key =
+                '${cat.isManga ? "manga" : "anime"}_${cat.name!.toLowerCase()}';
             mergedCategories[key] = Category(
               name: cat.name,
               isManga: cat.isManga,
@@ -485,7 +488,9 @@ class GistSyncController extends GetxController {
           if (cloudFiles.containsKey(fn)) {
             final catContent = cloudFiles[fn];
             if (catContent != null && catContent.trim().isNotEmpty) {
-              log('[GistSync] Found cloud category file: $fn (${catContent.length} bytes)');
+              log(
+                '[GistSync] Found cloud category file: $fn (${catContent.length} bytes)',
+              );
               try {
                 final dynamic parsed = jsonDecode(catContent);
                 _parseCategoriesFromRaw(parsed, mergedCategories);
@@ -496,7 +501,9 @@ class GistSyncController extends GetxController {
           }
         }
 
-        log('[GistSync] Merged total ${mergedCategories.length} categories to write to Isar DB');
+        log(
+          '[GistSync] Merged total ${mergedCategories.length} categories to write to Isar DB',
+        );
 
         isar.writeTxnSync(() {
           for (var cat in mergedCategories.values) {
@@ -505,10 +512,13 @@ class GistSyncController extends GetxController {
                 .nameEqualTo(cat.name)
                 .isMangaEqualTo(cat.isManga)
                 .findFirstSync();
-            final target = existingLocal ?? Category(name: cat.name, isManga: cat.isManga);
+            final target =
+                existingLocal ?? Category(name: cat.name, isManga: cat.isManga);
             target.anilistIds = cat.anilistIds;
             isar.categorys.putSync(target);
-            log('[GistSync] Saved category "${cat.name}" (${cat.isManga ? "Manga" : "Anime"}) with ${cat.anilistIds?.length ?? 0} items');
+            log(
+              '[GistSync] Saved category "${cat.name}" (${cat.isManga ? "Manga" : "Anime"}) with ${cat.anilistIds?.length ?? 0} items',
+            );
           }
         });
 
@@ -541,7 +551,10 @@ class GistSyncController extends GetxController {
     }
   }
 
-  void _parseCategoriesFromRaw(dynamic parsed, Map<String, Category> mergedCategories) {
+  void _parseCategoriesFromRaw(
+    dynamic parsed,
+    Map<String, Category> mergedCategories,
+  ) {
     if (parsed is List) {
       for (var item in parsed) {
         _parseSingleCategoryItem(item, mergedCategories);
@@ -560,30 +573,59 @@ class GistSyncController extends GetxController {
           final catName = k.toString().trim();
           if (catName.isNotEmpty) {
             final isManga = catName.toLowerCase().contains('manga');
-            final key = '${isManga ? "manga" : "anime"}_${catName.toLowerCase()}';
+            final key =
+                '${isManga ? "manga" : "anime"}_${catName.toLowerCase()}';
             final ids = v.map((e) => e.toString()).toList();
             final existing = mergedCategories[key];
             if (existing != null) {
-              final combined = {...(existing.anilistIds ?? []), ...ids}.toList();
+              final combined = {
+                ...(existing.anilistIds ?? []),
+                ...ids,
+              }.toList();
               existing.anilistIds = combined;
             } else {
-              mergedCategories[key] = Category(name: catName, isManga: isManga, anilistIds: ids);
+              mergedCategories[key] = Category(
+                name: catName,
+                isManga: isManga,
+                anilistIds: ids,
+              );
             }
           }
         } else if (v is Map) {
-          _parseSingleCategoryItem(v, mergedCategories, fallbackName: k.toString());
+          _parseSingleCategoryItem(
+            v,
+            mergedCategories,
+            fallbackName: k.toString(),
+          );
         }
       });
     }
   }
 
-  void _parseSingleCategoryItem(dynamic item, Map<String, Category> mergedCategories, {String? fallbackName}) {
+  void _parseSingleCategoryItem(
+    dynamic item,
+    Map<String, Category> mergedCategories, {
+    String? fallbackName,
+  }) {
     if (item is! Map) return;
     final map = Map<String, dynamic>.from(item);
-    final name = (map['name'] ?? map['title'] ?? map['categoryName'] ?? map['category'] ?? fallbackName)?.toString().trim();
+    final name =
+        (map['name'] ??
+                map['title'] ??
+                map['categoryName'] ??
+                map['category'] ??
+                fallbackName)
+            ?.toString()
+            .trim();
     if (name == null || name.isEmpty) return;
 
-    final rawIds = map['anilistIds'] ?? map['ids'] ?? map['mediaIds'] ?? map['items'] ?? map['list'] ?? [];
+    final rawIds =
+        map['anilistIds'] ??
+        map['ids'] ??
+        map['mediaIds'] ??
+        map['items'] ??
+        map['list'] ??
+        [];
     final List<String> idsList = [];
     if (rawIds is List) {
       for (var e in rawIds) {
@@ -591,7 +633,8 @@ class GistSyncController extends GetxController {
       }
     }
 
-    final bool isManga = map['isManga'] == true ||
+    final bool isManga =
+        map['isManga'] == true ||
         (map['type']?.toString().toUpperCase() == 'MANGA') ||
         (map['mediaType']?.toString().toUpperCase() == 'MANGA') ||
         name.toLowerCase().contains('manga');
