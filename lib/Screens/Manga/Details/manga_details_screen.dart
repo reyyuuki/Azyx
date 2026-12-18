@@ -24,6 +24,7 @@ import 'package:azyx/Screens/Anime/Details/widgets/hero_backdrop.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/hero_section.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/mobile_dock.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/poster_row.dart';
+import 'package:azyx/Screens/Anime/Details/widgets/section_tabs.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/side_column.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/synopsis_block.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/tags_section.dart';
@@ -401,9 +402,13 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
                           constraints: const BoxConstraints(
                             maxWidth: AzTokens.contentMaxWidth,
                           ),
-                          child: _MangaSectionTabs(
+                          child: SectionTabs(
                             activeTab: _activeTab,
-                            showChapters: hasChaptersTab,
+                            onTabSelected: (key) => _activeTab.value = key,
+                            secondTabKey: 'ch',
+                            secondTabLabel: 'Chapters',
+                            secondTabCount: chaptersList.length,
+                            showSecondTab: hasChaptersTab,
                           ),
                         ),
                       ),
@@ -575,17 +580,33 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
                                               height: AzTokens.sectionGap,
                                             ),
                                             if (relations.isNotEmpty)
-                                              _MangaPosterRowWrapper(
+                                              PosterRow(
                                                 title: 'Related',
                                                 items: relations,
-                                                onItemTapped: _navigateToManga,
+                                                onItemTapped: (id) =>
+                                                    _navigateToManga(
+                                                      relations.firstWhere(
+                                                        (e) => e.id == id,
+                                                        orElse: () =>
+                                                            relations.first,
+                                                      ),
+                                                    ),
                                               ),
                                             if (recommendations.isNotEmpty)
-                                              _MangaPosterRowWrapper(
+                                              PosterRow(
                                                 title: 'Fans also liked',
                                                 isSubheading: true,
                                                 items: recommendations,
-                                                onItemTapped: _navigateToManga,
+                                                onItemTapped: (id) =>
+                                                    _navigateToManga(
+                                                      recommendations
+                                                          .firstWhere(
+                                                            (e) => e.id == id,
+                                                            orElse: () =>
+                                                                recommendations
+                                                                    .first,
+                                                          ),
+                                                    ),
                                               ),
                                           ],
                                           if (media.siteUrl != null &&
@@ -686,113 +707,5 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
       default:
         return raw;
     }
-  }
-}
-
-class _MangaSectionTabs extends StatelessWidget {
-  final RxString activeTab;
-  final bool showChapters;
-
-  const _MangaSectionTabs({
-    required this.activeTab,
-    required this.showChapters,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Obx(() {
-      final tabs = <MapEntry<String, String>>[
-        const MapEntry('ov', 'Details'),
-        if (showChapters) const MapEntry('ch', 'Chapters'),
-        const MapEntry('cm', 'Comments'),
-      ];
-
-      final currentTab = activeTab.value;
-      final hPad = AzTokens.pageHorizontalPadding(context);
-
-      return Container(
-        height: 48,
-        margin: EdgeInsets.symmetric(horizontal: hPad),
-        constraints: const BoxConstraints(maxWidth: AzTokens.contentMaxWidth),
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color:
-              theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
-            width: 0.8,
-          ),
-        ),
-        child: Row(
-          children: tabs.map((tab) {
-            final isSelected = currentTab == tab.key;
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => activeTab.value = tab.key,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? theme.colorScheme.primaryContainer
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      tab.value,
-                      style: AzTokens.body(
-                        color: isSelected
-                            ? theme.colorScheme.onPrimaryContainer
-                            : theme.colorScheme.onSurfaceVariant,
-                        weight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                        size: 14,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      );
-    });
-  }
-}
-
-class _MangaPosterRowWrapper extends StatelessWidget {
-  final String title;
-  final bool isSubheading;
-  final List<PosterRowItem> items;
-  final void Function(PosterRowItem item) onItemTapped;
-
-  const _MangaPosterRowWrapper({
-    required this.title,
-    this.isSubheading = false,
-    required this.items,
-    required this.onItemTapped,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return PosterRow(
-      title: title,
-      isSubheading: isSubheading,
-      items: items,
-      onItemTapped: (id) {
-        final match = items.firstWhere(
-          (e) => e.id == id,
-          orElse: () => items.first,
-        );
-        onItemTapped(match);
-      },
-    );
   }
 }

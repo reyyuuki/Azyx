@@ -5,11 +5,23 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class SectionTabs extends StatelessWidget {
-  final AnimeDetailsController controller;
+  final AnimeDetailsController? controller;
+  final RxString? activeTab;
+  final ValueChanged<String>? onTabSelected;
+  final String secondTabKey;
+  final String secondTabLabel;
+  final int? secondTabCount;
+  final bool showSecondTab;
 
   const SectionTabs({
     super.key,
-    required this.controller,
+    this.controller,
+    this.activeTab,
+    this.onTabSelected,
+    this.secondTabKey = 'ep',
+    this.secondTabLabel = 'Episodes',
+    this.secondTabCount,
+    this.showSecondTab = true,
   });
 
   @override
@@ -18,14 +30,22 @@ class SectionTabs extends StatelessWidget {
     final tones = AzTonesProvider.of(context);
 
     return Obx(() {
-      final epCount = controller.episodesList.length;
+      final count = controller != null
+          ? controller!.episodesList.length
+          : (secondTabCount ?? 0);
       final tabs = <({String key, String label, int? count})>[
         (key: 'ov', label: 'Details', count: null),
-        (key: 'ep', label: 'Episodes', count: epCount > 0 ? epCount : null),
+        if (controller != null || showSecondTab)
+          (
+            key: secondTabKey,
+            label: secondTabLabel,
+            count: count > 0 ? count : null,
+          ),
         (key: 'cm', label: 'Comments', count: null),
       ];
 
-      final currentTab = controller.activeTab.value;
+      final currentTab =
+          controller?.activeTab.value ?? activeTab?.value ?? 'ov';
       final hPad = AzTokens.pageHorizontalPadding(context);
       final isCompact = MediaQuery.of(context).size.width < 680;
 
@@ -35,7 +55,13 @@ class SectionTabs extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: InkWell(
             borderRadius: BorderRadius.circular(21),
-            onTap: () => controller.scrollToSection(tab.key),
+            onTap: () {
+              if (controller != null) {
+                controller!.scrollToSection(tab.key);
+              } else {
+                onTabSelected?.call(tab.key);
+              }
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutCubic,
