@@ -66,71 +66,42 @@ class _DesktopTitleBarShell extends StatefulWidget {
 }
 
 class _DesktopTitleBarShellState extends State<_DesktopTitleBarShell> {
-  bool _isVisible = true;
-
-  bool _onScrollNotification(ScrollNotification notification) {
-    if (notification.metrics.axis != Axis.vertical) return false;
-    final pixels = notification.metrics.pixels;
-    if (pixels <= 8) {
-      if (!_isVisible) setState(() => _isVisible = true);
-      return false;
-    }
-    if (notification is ScrollUpdateNotification) {
-      final delta = notification.scrollDelta ?? 0.0;
-      if (delta > 4.0 && _isVisible) {
-        setState(() => _isVisible = false);
-      } else if (delta < -4.0 && !_isVisible) {
-        setState(() => _isVisible = true);
-      }
-    }
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: _onScrollNotification,
-      child: Stack(
-        children: [
-          Positioned.fill(child: widget.child),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: ValueListenableBuilder<bool>(
-              valueListenable: AzyxTitleBar.isHiddenInPlayer,
-              builder: (context, hiddenInPlayer, child) {
-                final effectiveVisible = !hiddenInPlayer && _isVisible;
-                return MouseRegion(
-                  opaque: false,
-                  onEnter: (_) {
-                    if (!_isVisible) setState(() => _isVisible = true);
-                  },
-                  child: RepaintBoundary(
-                    child: AnimatedSlide(
-                      offset: effectiveVisible
-                          ? Offset.zero
-                          : const Offset(0, -1.15),
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      child: AnimatedOpacity(
-                        opacity: effectiveVisible ? 1.0 : 0.0,
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOut,
-                        child: IgnorePointer(
-                          ignoring: !effectiveVisible,
-                          child: child,
-                        ),
-                      ),
+    return Stack(
+      children: [
+        Positioned.fill(child: widget.child),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: AzyxTitleBar.isHiddenInPlayer,
+            builder: (context, hiddenInPlayer, child) {
+              final effectiveVisible = !hiddenInPlayer;
+              return RepaintBoundary(
+                child: AnimatedSlide(
+                  offset: effectiveVisible
+                      ? Offset.zero
+                      : const Offset(0, -1.15),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedOpacity(
+                    opacity: effectiveVisible ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    child: IgnorePointer(
+                      ignoring: !effectiveVisible,
+                      child: child,
                     ),
                   ),
-                );
-              },
-              child: const _CleanHeaderBar(),
-            ),
+                ),
+              );
+            },
+            child: const _CleanHeaderBar(),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
