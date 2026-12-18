@@ -18,6 +18,7 @@ import 'package:azyx/Screens/News/calendar_news_screen.dart';
 import 'package:azyx/Screens/search/search_screen.dart';
 import 'package:azyx/Widgets/anime/anime_scrollable_list.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
+import 'package:azyx/utils/local_thumbnail_service.dart';
 import 'package:azyx/main.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -524,6 +525,13 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                         imageUrl: backdropUrl,
                         fit: BoxFit.cover,
                         errorWidget: (_, __, ___) => Container(
+                          color: theme.colorScheme.surfaceContainerHighest,
+                        ),
+                      )
+                    : LocalThumbnailService.isLocalVideoPath(historyItem?.link)
+                    ? LocalVideoThumbnail(
+                        videoPath: historyItem!.link!,
+                        fallback: Container(
                           color: theme.colorScheme.surfaceContainerHighest,
                         ),
                       )

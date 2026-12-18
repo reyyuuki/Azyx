@@ -54,6 +54,15 @@ class LocalHistoryController extends GetxController {
           .findFirstSync();
       if (existing != null) {
         data.id = existing.id;
+        if (_isPlaceholderTitle(data.title) &&
+            !_isPlaceholderTitle(existing.title)) {
+          data.title = existing.title;
+        }
+        if ((data.image == null || data.image!.isEmpty) &&
+            existing.image != null &&
+            existing.image!.isNotEmpty) {
+          data.image = existing.image;
+        }
       }
       isar.localHistoryItems.putSync(data);
     });
@@ -91,6 +100,15 @@ class LocalHistoryController extends GetxController {
           .findFirstSync();
       if (existing != null) {
         data.id = existing.id;
+        if (_isPlaceholderTitle(data.title) &&
+            !_isPlaceholderTitle(existing.title)) {
+          data.title = existing.title;
+        }
+        if ((data.image == null || data.image!.isEmpty) &&
+            existing.image != null &&
+            existing.image!.isNotEmpty) {
+          data.image = existing.image;
+        }
       }
       isar.localHistoryItems.putSync(data);
     });
@@ -128,6 +146,63 @@ class LocalHistoryController extends GetxController {
     });
     mangaReadingHistory.clear();
   }
+  bool _isPlaceholderTitle(String? value) {
+    if (value == null || value.trim().isEmpty) return true;
+    final trimmed = value.trim();
+    return trimmed == '??' || trimmed.startsWith('Media ');
+  }
+
+  void backfillAnimeMetadata({
+    required int mediaId,
+    String? title,
+    String? image,
+  }) {
+    final validTitle = !_isPlaceholderTitle(title) ? title!.trim() : null;
+    final validImage = (image != null && image.trim().isNotEmpty)
+        ? image.trim()
+        : null;
+    if (validTitle == null && validImage == null) return;
+
+    bool changed = false;
+    isar.writeTxnSync(() {
+      final existing = isar.localHistoryItems
+          .filter()
+          .mediaIdEqualTo(mediaId)
+          .mediaTypeEqualTo(HistoryMediaType.anime)
+          .findFirstSync();
+      if (existing != null) {
+        bool itemChanged = false;
+        if (validTitle != null && _isPlaceholderTitle(existing.title)) {
+          existing.title = validTitle;
+          itemChanged = true;
+        }
+        if (validImage != null &&
+            (existing.image == null || existing.image!.isEmpty)) {
+          existing.image = validImage;
+          itemChanged = true;
+        }
+        if (itemChanged) {
+          isar.localHistoryItems.putSync(existing);
+          changed = true;
+        }
+      }
+    });
+
+    if (changed) {
+      for (final item in animeWatchingHistory) {
+        if (item.mediaId == mediaId) {
+          if (validTitle != null && _isPlaceholderTitle(item.title)) {
+            item.title = validTitle;
+          }
+          if (validImage != null && (item.image == null || item.image!.isEmpty)) {
+            item.image = validImage;
+          }
+        }
+      }
+      animeWatchingHistory.refresh();
+    }
+  }
+
   void refreshHistory() {
     _loadHistory();
   }

@@ -6,6 +6,7 @@ import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
 import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
+import 'package:azyx/utils/local_thumbnail_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -404,22 +405,57 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: (isDir ? cs.secondary : cs.primary).withValues(
-                      alpha: 0.14,
+                if (isDir)
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: cs.secondary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
                     ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.folder_rounded,
+                      color: cs.secondary,
+                      size: 20,
+                    ),
+                  )
+                else
+                  ClipRRect(
                     borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(
+                      width: 64,
+                      height: 44,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          LocalVideoThumbnail(
+                            videoPath: entity.path,
+                            width: 64,
+                            height: 44,
+                            fallback: Container(
+                              color: cs.primary.withValues(alpha: 0.14),
+                              alignment: Alignment.center,
+                              child: Icon(
+                                Icons.play_arrow_rounded,
+                                color: cs.primary,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            color: Colors.black.withValues(alpha: 0.2),
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.play_arrow_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    isDir ? Icons.folder_rounded : Icons.play_arrow_rounded,
-                    color: isDir ? cs.secondary : cs.primary,
-                    size: 20,
-                  ),
-                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(

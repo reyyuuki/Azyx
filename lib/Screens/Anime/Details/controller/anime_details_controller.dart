@@ -145,6 +145,11 @@ class AnimeDetailsController extends GetxController {
       if (primaryData.id != null) {
         _mergeMedia(primaryData);
         _syncInitialStatus(primaryData);
+        localHistoryController.backfillAnimeMetadata(
+          mediaId: animeId,
+          title: mediaData.value.title ?? mediaData.value.titleRomaji,
+          image: mediaData.value.coverImage ?? mediaData.value.image,
+        );
         if (Get.isRegistered<DiscordRPCController>()) {
           DiscordRPCController.instance.updateMediaPresence(
             media: mediaData.value,
@@ -162,6 +167,11 @@ class AnimeDetailsController extends GetxController {
         animeId,
       );
       _mergeSecondaryData(secondary);
+      localHistoryController.backfillAnimeMetadata(
+        mediaId: animeId,
+        title: mediaData.value.title ?? mediaData.value.titleRomaji,
+        image: mediaData.value.coverImage ?? mediaData.value.image,
+      );
       if (episodesList.isEmpty && !isFetchingEpisodes.value) {
         _fetchContentFromSource();
       }

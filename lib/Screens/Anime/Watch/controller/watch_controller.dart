@@ -594,8 +594,18 @@ class WatchController extends GetxController with WidgetsBindingObserver {
     final data = animeData.value;
     final resolvedId = data.id ?? serviceHandler.currentMedia.value.id;
     if (resolvedId == null) return;
-    final resolvedTitle = data.title ?? serviceHandler.currentMedia.value.title;
-    final resolvedImage = data.image ?? serviceHandler.currentMedia.value.image;
+    final rawTitle = data.title;
+    final resolvedTitle =
+        (rawTitle == null ||
+                rawTitle.trim().isEmpty ||
+                rawTitle.trim() == '??' ||
+                rawTitle.trim().startsWith('Media '))
+            ? (serviceHandler.currentMedia.value.title ?? rawTitle)
+            : rawTitle;
+    final resolvedImage =
+        (data.image != null && data.image!.isNotEmpty)
+            ? data.image
+            : serviceHandler.currentMedia.value.image;
 
     final String episodeUrlsJson = jsonEncode(
       data.episodeUrls.map((e) => e.toJson()).toList(),
