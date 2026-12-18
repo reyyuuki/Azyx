@@ -191,34 +191,53 @@ class GistSyncService {
   Future<String?> _findExistingGistId() async {
     if (_gistId != null) return _gistId;
     try {
-      final resp = await http.get(Uri.parse('$_apiBase/gists?per_page=100'), headers: _headers);
-      if (resp.statusCode != 200) {
-        log('[GistSyncService] _findExistingGistId HTTP error ${resp.statusCode}: ${resp.body}');
-        return null;
-      }
+      Uri? nextPage = Uri.parse('$_apiBase/gists?per_page=100');
+      int pageLimit = 10;
 
-      final list = jsonDecode(resp.body) as List<dynamic>;
-      log('[GistSyncService] Fetched ${list.length} total Gists for GitHub user');
-      for (final g in list) {
-        final files = g['files'] as Map<String, dynamic>? ?? {};
-        for (final fn in [
-          'azyx_categories.json',
-          'azyx_progress.json',
-          'anymex_progress.json',
-          'anymex_sync.json',
-          'anymex_watch_history.json',
-        ]) {
-          if (files.containsKey(fn)) {
-            _gistId = g['id'] as String;
-            _activeFileName = files.containsKey(_defaultFileName) ? _defaultFileName : fn;
-            log('[GistSyncService] Selected Gist ID: $_gistId matching "$fn" with files: ${files.keys.toList()}');
-            return _gistId;
+      while (nextPage != null && pageLimit-- > 0) {
+        final resp = await http
+            .get(nextPage, headers: _headers)
+            .timeout(const Duration(seconds: 12));
+        if (resp.statusCode != 200) {
+          log('[GistSyncService] _findExistingGistId HTTP error ${resp.statusCode}: ${resp.body}');
+          return null;
+        }
+
+        final list = jsonDecode(resp.body) as List<dynamic>;
+        for (final g in list) {
+          final files = g['files'] as Map<String, dynamic>? ?? {};
+          for (final fn in [
+            'azyx_categories.json',
+            'azyx_progress.json',
+            'anymex_progress.json',
+            'anymex_sync.json',
+            'anymex_watch_history.json',
+          ]) {
+            if (files.containsKey(fn)) {
+              _gistId = g['id'] as String;
+              _activeFileName =
+                  files.containsKey(_defaultFileName) ? _defaultFileName : fn;
+              return _gistId;
+            }
           }
         }
+        nextPage = _parseNextLink(resp.headers['link']);
       }
-      log('[GistSyncService] No existing AzyX Gist found in ${list.length} Gists');
     } catch (e) {
-      log('[GistSyncService] _findExistingGistId exception: $e');
+      log('[GistSyncService] _findExistingGistId error: $e');
+    }
+    return null;
+  }
+
+  Uri? _parseNextLink(String? linkHeader) {
+    if (linkHeader == null || linkHeader.isEmpty) return null;
+    for (final part in linkHeader.split(',')) {
+      if (part.contains('rel="next"')) {
+        final match = RegExp(r'<([^>]+)>').firstMatch(part);
+        if (match != null) {
+          return Uri.tryParse(match.group(1)!);
+        }
+      }
     }
     return null;
   }

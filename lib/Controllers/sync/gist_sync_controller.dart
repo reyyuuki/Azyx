@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
+import 'dart:io';
 import 'package:azyx/Controllers/local_history_controller.dart';
 import 'package:azyx/Controllers/sync/gist_sync_service.dart';
 import 'package:azyx/Database/isar_models/anime_details_data.dart';
@@ -10,10 +11,12 @@ import 'package:azyx/Database/isar_models/local_history_item.dart';
 import 'package:azyx/Database/isar_models/offline_item.dart';
 import 'package:azyx/Database/keys/data_keys.dart';
 import 'package:azyx/Database/kv_helper.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
 import 'package:azyx/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:isar_community/isar.dart';
@@ -127,6 +130,23 @@ class GistSyncController extends GetxController {
     SyncKeys.gistSyncCategories.set(val);
   }
 
+  String get _githubRedirectUri {
+    final configured = _envValue('GIT_REDIRECT_URI', ['GITHUB_REDIRECT_URI']);
+    if (configured.isNotEmpty) return configured;
+    final scheme = _envValue('GIT_CALLBACK_SCHEME', [
+      'GITHUB_CALLBACK_SCHEME',
+      'CALLBACK_SCHEME',
+    ]);
+    if (scheme.isNotEmpty && scheme.contains('://')) return scheme;
+    return 'azyx://callback';
+  }
+
+  String get _githubCallbackScheme {
+    final uri = Uri.tryParse(_githubRedirectUri);
+    if (uri != null && uri.scheme.isNotEmpty) return uri.scheme;
+    return 'azyx';
+  }
+
   Future<void> login(
     BuildContext context, {
     Function()? onFallbackDialog,
@@ -135,6 +155,7 @@ class GistSyncController extends GetxController {
     final clientSecret = _envValue('GIT_CLIENT_SECRET', [
       'GITHUB_CLIENT_SECRET',
     ]);
+    final redirectUri = _githubRedirectUri;
 
     if (clientId.isNotEmpty) {
       isAuthenticating.value = true;
@@ -142,7 +163,7 @@ class GistSyncController extends GetxController {
         final authorizeParams = <String, String>{
           'client_id': clientId,
           'scope': 'gist',
-          'redirect_uri': 'azyx://callback',
+          'redirect_uri': redirectUri,
         };
         final url = Uri.https(
           'github.com',
@@ -150,9 +171,33 @@ class GistSyncController extends GetxController {
           authorizeParams,
         );
 
+        if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+          final result = await FlutterWebAuth2.authenticate(
+            url: url.toString(),
+            callbackUrlScheme: _githubCallbackScheme,
+          );
+          final code = Uri.parse(result).queryParameters['code'];
+          if (code != null && code.isNotEmpty) {
+            await _exchangeCodeForToken(
+              code,
+              clientId,
+              clientSecret,
+              redirectUri: redirectUri,
+            );
+          } else {
+            azyxSnackBar('GitHub login failed: missing authorization code');
+          }
+          return;
+        }
+
         final browser = GithubOAuthBrowser(
           onCodeReceived: (code) async {
-            await _exchangeCodeForToken(code, clientId, clientSecret);
+            await _exchangeCodeForToken(
+              code,
+              clientId,
+              clientSecret,
+              redirectUri: redirectUri,
+            );
           },
         );
         await browser.openUrlRequest(
@@ -182,8 +227,9 @@ class GistSyncController extends GetxController {
   Future<void> _exchangeCodeForToken(
     String code,
     String clientId,
-    String clientSecret,
-  ) async {
+    String clientSecret, {
+    String? redirectUri,
+  }) async {
     try {
       final response = await http.post(
         Uri.parse('https://github.com/login/oauth/access_token'),
@@ -192,6 +238,8 @@ class GistSyncController extends GetxController {
           'client_id': clientId,
           'client_secret': clientSecret,
           'code': code,
+          if (redirectUri != null && redirectUri.isNotEmpty)
+            'redirect_uri': redirectUri,
         },
       );
 
@@ -203,12 +251,17 @@ class GistSyncController extends GetxController {
           _service.setToken(token);
           SyncKeys.gistGithubToken.set(token);
           isLoggedIn.value = true;
-          await _fetchGithubProfile(token);
+          final username = await _fetchGithubProfile(token);
+          if (username != null && username.isNotEmpty) {
+            SyncKeys.gistGithubUsername.set(username);
+          }
           await syncNow();
-          Get.snackbar(
-            'GitHub Connected',
+          azyxSnackBar(
             'Connected as ${githubUsername.value ?? 'GitHub User'}!',
           );
+        } else {
+          final err = data['error_description'] ?? data['error'] ?? 'Unknown error';
+          azyxSnackBar('GitHub login failed: $err');
         }
       }
     } catch (e) {
