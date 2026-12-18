@@ -13,6 +13,7 @@ import 'package:azyx/Models/anime_all_data.dart';
 import 'package:azyx/Screens/Anime/Details/anime_details_screen.dart';
 import 'package:azyx/Screens/Anime/Watch/watch_screen.dart';
 import 'package:azyx/Screens/History/history_screen.dart' as azyx_history;
+import 'package:azyx/Screens/Library/local_media_screen.dart';
 import 'package:azyx/Screens/Library/manage_library_screen.dart';
 import 'package:azyx/Screens/Manga/Details/manga_details_screen.dart';
 import 'package:azyx/Screens/Manga/Read/view/read.dart';
@@ -354,6 +355,12 @@ class _LibraryScreenState extends State<LibraryScreen>
                             _isSearching = true;
                           });
                         },
+                      ),
+                      const SizedBox(width: 10),
+                      _iconBtn(
+                        cs,
+                        icon: Icons.folder_open_rounded,
+                        onTap: () => Get.to(() => const LocalMediaScreen()),
                       ),
                       const SizedBox(width: 10),
                       _iconBtn(
