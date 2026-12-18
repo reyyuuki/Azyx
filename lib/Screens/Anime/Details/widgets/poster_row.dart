@@ -11,6 +11,7 @@ class PosterRowItem {
   final String? coverImage;
   final String? badge;
   final String? subtitle;
+  final String? mediaType;
 
   const PosterRowItem({
     required this.id,
@@ -18,6 +19,7 @@ class PosterRowItem {
     this.coverImage,
     this.badge,
     this.subtitle,
+    this.mediaType,
   });
 }
 
@@ -177,6 +179,7 @@ class PosterRow extends StatelessWidget {
             title: r.title ?? r.titleRomaji ?? 'Unknown',
             coverImage: r.coverImage ?? r.image,
             subtitle: fmt.isNotEmpty ? fmt : null,
+            mediaType: r.type,
           );
         })
         .toList();

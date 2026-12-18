@@ -11,6 +11,7 @@ import 'package:azyx/Database/isar_models/offline_item.dart'
 import 'package:azyx/Database/keys/data_keys.dart';
 import 'package:azyx/Models/carousale_data.dart';
 import 'package:azyx/Models/user_media.dart';
+import 'package:azyx/Screens/Anime/Details/anime_details_screen.dart';
 import 'package:azyx/Screens/Anime/Details/tokens/az_tokens.dart';
 import 'package:azyx/Screens/Anime/Details/tokens/az_tones.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/az_chip.dart';
@@ -259,15 +260,26 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
   }
 
   void _navigateToManga(PosterRowItem item) {
+    final preview = CarousaleData(
+      id: item.id.toString(),
+      title: item.title,
+      image: item.coverImage ?? '',
+    );
+    if ((item.mediaType ?? '').toUpperCase() == 'ANIME') {
+      Navigator.of(context).push(
+        AnimeDetailsScreen.route(
+          id: item.id,
+          tagg: 'anime_${item.id}',
+          smallMedia: preview,
+        ),
+      );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => MangaDetailsScreen(
           tagg: 'manga_${item.id}',
-          smallMedia: CarousaleData(
-            id: item.id.toString(),
-            title: item.title,
-            image: item.coverImage ?? '',
-          ),
+          smallMedia: preview,
         ),
       ),
     );
