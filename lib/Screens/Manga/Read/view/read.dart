@@ -4,8 +4,11 @@ import 'package:azyx/Controllers/discord/discord_rpc.dart';
 import 'package:azyx/Controllers/services/service_handler.dart';
 import 'package:azyx/Controllers/source/source_controller.dart';
 import 'package:azyx/Database/isar_models/episode_class.dart';
+import 'package:azyx/Database/keys/data_keys.dart';
+import 'package:azyx/Database/kv_helper.dart';
 import 'package:azyx/Screens/Manga/Details/tabs/widgets/reader_controls.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
+import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:azyx/utils/utils.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -58,6 +61,11 @@ class _ReadPageState extends State<ReadPage> {
   final Rx<MangaPageViewDirection> readingDirection =
       MangaPageViewDirection.down.obs;
   final MangaPageViewController pageViewController = MangaPageViewController();
+  final FocusNode _focusNode = FocusNode();
+  Worker? _titleBarWorker;
+  Worker? _pageWidthWorker;
+  Worker? _layoutWorker;
+  Worker? _directionWorker;
   bool _isLoadingNext = false;
   int _loadGeneration = 0;
   final List<Chapter> pagesChapters = [];
@@ -73,9 +81,105 @@ class _ReadPageState extends State<ReadPage> {
     );
     _currentPage.value = widget.initialPage ?? 1;
     chapterUrl.value = widget.link;
+    final savedWidth = ReaderKeys.pageWidth.get<double>(Get.width - 200);
+    pageWidth.value = savedWidth.clamp(360.0, Get.width);
+    final savedMode = ReaderKeys.readingMode.get<String>(
+      MangaPageViewMode.continuous.name,
+    );
+    readingLayout.value = MangaPageViewMode.values.firstWhere(
+      (m) => m.name == savedMode,
+      orElse: () => MangaPageViewMode.continuous,
+    );
+    final savedDir = ReaderKeys.readingDirection.get<String>(
+      MangaPageViewDirection.down.name,
+    );
+    readingDirection.value = MangaPageViewDirection.values.firstWhere(
+      (d) => d.name == savedDir,
+      orElse: () => MangaPageViewDirection.down,
+    );
+    _pageWidthWorker = ever(pageWidth, (double v) {
+      ReaderKeys.pageWidth.set(v);
+    });
+    _layoutWorker = ever(readingLayout, (MangaPageViewMode m) {
+      ReaderKeys.readingMode.set(m.name);
+    });
+    _directionWorker = ever(readingDirection, (MangaPageViewDirection d) {
+      ReaderKeys.readingDirection.set(d.name);
+    });
+    if (AzyxTitleBar.isDesktop) {
+      AzyxTitleBar.isHiddenInPlayer.value = !isShowed.value;
+      _titleBarWorker = ever(isShowed, (bool visible) {
+        AzyxTitleBar.isHiddenInPlayer.value = !visible;
+      });
+    }
     loadPages();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     updateEntry();
+  }
+
+  @override
+  void dispose() {
+    _titleBarWorker?.dispose();
+    _titleBarWorker = null;
+    _pageWidthWorker?.dispose();
+    _pageWidthWorker = null;
+    _layoutWorker?.dispose();
+    _layoutWorker = null;
+    _directionWorker?.dispose();
+    _directionWorker = null;
+    _focusNode.dispose();
+    if (AzyxTitleBar.isDesktop) {
+      AzyxTitleBar.isHiddenInPlayer.value = false;
+      if (AzyxTitleBar.isFullScreen.value) {
+        AzyxTitleBar.setFullScreen(false);
+      }
+    }
+    super.dispose();
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final isRtl = readingDirection.value == MangaPageViewDirection.left;
+    if (key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.keyD ||
+        key == LogicalKeyboardKey.pageDown) {
+      final delta = (key == LogicalKeyboardKey.pageDown || !isRtl) ? 1 : -1;
+      final next = (_currentPage.value + delta).clamp(0, pagesList.length - 1);
+      pageViewController.jumpToPage(next);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.keyA ||
+        key == LogicalKeyboardKey.pageUp) {
+      final delta = (key == LogicalKeyboardKey.pageUp || !isRtl) ? -1 : 1;
+      final next = (_currentPage.value + delta).clamp(0, pagesList.length - 1);
+      pageViewController.jumpToPage(next);
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent) {
+      if (key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.f11) {
+        if (AzyxTitleBar.isDesktop) {
+          AzyxTitleBar.setFullScreen(!AzyxTitleBar.isFullScreen.value);
+        }
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyH || key == LogicalKeyboardKey.space) {
+        isShowed.value = !isShowed.value;
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.escape) {
+        if (AzyxTitleBar.isDesktop && AzyxTitleBar.isFullScreen.value) {
+          AzyxTitleBar.setFullScreen(false);
+        } else {
+          Navigator.of(context).maybePop();
+        }
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
   }
 
   void localHistoryEntry() {
@@ -317,7 +421,12 @@ class _ReadPageState extends State<ReadPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
+      backgroundColor: Colors.black,
+      body: Focus(
+        focusNode: _focusNode,
+        autofocus: true,
+        onKeyEvent: _handleKeyEvent,
+        child: Stack(
         fit: StackFit.expand,
         children: [
           Obx(() {
@@ -540,23 +649,43 @@ class _ReadPageState extends State<ReadPage> {
             },
           ),
           Positioned(
-            bottom: 8,
-            width: Get.width,
-            child: Obx(() {
-              final cur = relativeCurrentPage.value;
-              final tot = relativeTotalPages.value;
-              if (tot == 0) return const SizedBox.shrink();
-              return Text(
-                "${cur + 1} / $tot",
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontFamily: "Poppins-Bold",
-                ),
-              );
-            }),
+            bottom: 14,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Obx(() {
+                final cur = relativeCurrentPage.value;
+                final tot = relativeTotalPages.value;
+                if (tot == 0 || isShowed.value) return const SizedBox.shrink();
+                return Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Text(
+                      '${cur + 1} / $tot',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -89,3 +89,9 @@ enum DiscordKeys {
   applicationId,
 }
 
+enum ReaderKeys {
+  pageWidth,
+  readingMode,
+  readingDirection,
+}
+
