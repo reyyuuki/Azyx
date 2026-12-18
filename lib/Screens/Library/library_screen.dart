@@ -18,6 +18,7 @@ import 'package:azyx/Screens/Library/manage_library_screen.dart';
 import 'package:azyx/Screens/Manga/Details/manga_details_screen.dart';
 import 'package:azyx/Screens/Manga/Read/view/read.dart';
 import 'package:azyx/Widgets/common/azyx_titlebar.dart';
+import 'package:azyx/Widgets/common_cards.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -205,6 +206,15 @@ class _LibraryScreenState extends State<LibraryScreen>
                       SliverToBoxAdapter(child: _buildTypeChips(cs)),
                       SliverToBoxAdapter(
                         child: Obx(() => _buildStatsRow(cs, allItems, categories)),
+                      ),
+                      SliverToBoxAdapter(
+                        child: _contentType == LibraryContentType.anime
+                            ? const ContinueWatchingSection(
+                                padding: EdgeInsets.fromLTRB(20, 18, 20, 4),
+                              )
+                            : const ContinueReadingSection(
+                                padding: EdgeInsets.fromLTRB(20, 18, 20, 4),
+                              ),
                       ),
                         SliverToBoxAdapter(
                           child: _buildCategorySection(

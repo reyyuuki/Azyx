@@ -3,21 +3,28 @@ import 'dart:io';
 import 'package:azyx/Controllers/local_history_controller.dart';
 import 'package:azyx/Controllers/services/service_handler.dart';
 import 'package:azyx/Controllers/source/source_controller.dart';
+import 'package:azyx/Controllers/ui_setting_controller.dart';
 import 'package:azyx/Models/anilist_user_data.dart';
 import 'package:azyx/Models/anime_all_data.dart';
+import 'package:azyx/Models/carousale_data.dart';
 import 'package:azyx/Screens/AI/ai_recommendations_page.dart';
+import 'package:azyx/Screens/Anime/Details/anime_details_screen.dart';
 import 'package:azyx/Screens/Anime/Watch/watch_screen.dart';
+import 'package:azyx/Screens/History/history_screen.dart' as azyx_history;
 import 'package:azyx/Screens/Home/Calender/calender.dart';
 import 'package:azyx/Screens/Home/UserLists/user_lists.dart';
+import 'package:azyx/Screens/Manga/Details/manga_details_screen.dart';
 import 'package:azyx/Screens/Manga/Read/view/read.dart';
 import 'package:azyx/Widgets/Animation/animation.dart';
 import 'package:azyx/Widgets/Animation/scale_animation.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_container.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
+import 'package:azyx/Widgets/AzyXWidgets/m3e_progress_indicator.dart';
 import 'package:azyx/Widgets/common/gradient_title.dart';
 import 'package:azyx/Widgets/common/shimmer_effect.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
 import 'package:azyx/utils/Functions/multiplier_extension.dart';
+import 'package:azyx/utils/local_thumbnail_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -734,81 +741,134 @@ class RecentlyWatchedCard extends StatelessWidget {
   const RecentlyWatchedCard({super.key});
   @override
   Widget build(BuildContext context) {
-    return SliverToBoxAdapter(
-      child: Obx(() {
-        final history = localHistoryController.animeWatchingHistory;
-        if (history.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const GradientTitle(title: "Recently Watched"),
-              const SizedBox(height: 15),
-              SizedBox(
-                height: Platform.isAndroid || Platform.isIOS ? 210 : 280,
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  physics: const BouncingScrollPhysics(),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: history.length,
-                  itemBuilder: (context, index) {
-                    final item = history[index];
-                    final tagg =
-                        UniqueKey().toString() + item.mediaId.toString();
-                    return SlideAndScaleAnimation(
-                      child: GestureDetector(
-                        onTap: () {
-                          final decodedList = item.episodeUrlsJson != null
-                              ? jsonDecode(item.episodeUrlsJson!) as List
-                              : [];
-                          final List<Video> episodeUrls = decodedList
-                              .map(
-                                (e) =>
-                                    Video.fromJson(e as Map<String, dynamic>),
-                              )
-                              .toList();
-                          Get.to(
-                            () => WatchScreen(
-                              playerData: AnimeAllData(
-                                id: item.mediaId.toString(),
-                                image: item.image ?? '',
-                                title: item.title ?? 'Unknown',
-                                url: item.link ?? '',
-                                number:
-                                    item.progress?.replaceAll(
-                                      RegExp(r'[^0-9]'),
-                                      '',
-                                    ) ??
-                                    '1',
-                                episodeTitle: item.title,
-                                source: item.sourceName,
-                                episodeList: item.episodeList,
-                                episodeUrls: episodeUrls,
-                                startFromSeconds: item.currentTimeSeconds,
-                              ),
-                            ),
-                          );
-                        },
-                        child: StaggeredAnimatedItemWrapper(
-                          baseDuration: const Duration(milliseconds: 1000),
-                          child: _RecentItemCard(
-                            imageUrl: item.image ?? '',
-                            title: item.title ?? '',
-                            progress: item.progress ?? '',
-                            tagg: tagg,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      }),
+    return const SliverToBoxAdapter(
+      child: ContinueWatchingSection(),
     );
+  }
+}
+
+class ContinueWatchingSection extends StatelessWidget {
+  final EdgeInsetsGeometry padding;
+
+  const ContinueWatchingSection({
+    super.key,
+    this.padding = const EdgeInsets.fromLTRB(16, 18, 16, 0),
+  });
+
+  String _formatRemaining(int? currentSec, int? totalSec) {
+    if (currentSec == null || totalSec == null || totalSec <= 0) return '';
+    final curMin = (currentSec / 60).floor();
+    final totMin = (totalSec / 60).floor();
+    return '${curMin}m / ${totMin}m';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDesktop =
+        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    return Obx(() {
+      final history = localHistoryController.animeWatchingHistory;
+      if (history.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _ContinueSectionHeader(
+              title: 'Continue Watching',
+              count: history.length,
+              onSeeAll: () => Get.to(() => const azyx_history.HistoryScreen()),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: isDesktop ? 280 : 210,
+              child: ListView.separated(
+                physics: const BouncingScrollPhysics(),
+                scrollDirection: Axis.horizontal,
+                itemCount: history.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  final item = history[index];
+                  final cur = item.currentTimeSeconds ?? 0;
+                  final tot = item.totalDurationSeconds ?? 0;
+                  final ratio = tot > 0 ? (cur / tot).clamp(0.0, 1.0) : 0.0;
+                  return _ContinueMediaCard(
+                    imageUrl: item.image ?? '',
+                    videoPath: item.link,
+                    title: item.title ?? 'Unknown',
+                    progressLabel: item.progress ?? 'EP 1',
+                    subLabel: _formatRemaining(
+                      item.currentTimeSeconds,
+                      item.totalDurationSeconds,
+                    ),
+                    sourceLabel: item.sourceName ?? '',
+                    progressRatio: ratio,
+                    isAnime: true,
+                    onTap: () {
+                      if ((item.link ?? '').isNotEmpty) {
+                        final decodedList = item.episodeUrlsJson != null
+                            ? jsonDecode(item.episodeUrlsJson!) as List
+                            : [];
+                        final List<Video> episodeUrls = decodedList
+                            .map(
+                              (e) => Video.fromJson(e as Map<String, dynamic>),
+                            )
+                            .toList();
+                        Get.to(
+                          () => WatchScreen(
+                            playerData: AnimeAllData(
+                              id: item.mediaId?.toString() ?? '',
+                              image: item.image ?? '',
+                              title: item.title ?? 'Unknown',
+                              url: item.link ?? '',
+                              number:
+                                  item.progress?.replaceAll(
+                                    RegExp(r'[^0-9.]'),
+                                    '',
+                                  ) ??
+                                  '1',
+                              episodeTitle: item.title,
+                              source: item.sourceName,
+                              episodeList: item.episodeList,
+                              episodeUrls: episodeUrls,
+                              startFromSeconds: item.currentTimeSeconds,
+                            ),
+                          ),
+                        );
+                      } else if (item.mediaId != null) {
+                        Navigator.of(context).push(
+                          AnimeDetailsScreen.route(
+                            id: item.mediaId,
+                            tagg: 'continue_anime_${item.mediaId}',
+                          ),
+                        );
+                      }
+                    },
+                    onDetailsTap: item.mediaId != null
+                        ? () => Navigator.of(context).push(
+                              AnimeDetailsScreen.route(
+                                id: item.mediaId,
+                                tagg: 'continue_anime_${item.mediaId}',
+                                smallMedia: CarousaleData(
+                                  id: item.mediaId.toString(),
+                                  title: item.title ?? '',
+                                  image: item.image ?? '',
+                                ),
+                              ),
+                            )
+                        : null,
+                    onRemoveTap: item.mediaId != null
+                        ? () => localHistoryController
+                              .removeFromWatchingHistory(item.mediaId!)
+                        : null,
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
 
@@ -816,175 +876,508 @@ class RecentlyReadCard extends StatelessWidget {
   const RecentlyReadCard({super.key});
   @override
   Widget build(BuildContext context) {
-    return SliverToBoxAdapter(
-      child: Obx(() {
-        final history = localHistoryController.mangaReadingHistory;
-        if (history.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const GradientTitle(title: "Recently Read"),
-              const SizedBox(height: 15),
-              SizedBox(
-                height: Platform.isAndroid || Platform.isIOS ? 210 : 280,
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  physics: const BouncingScrollPhysics(),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: history.length,
-                  itemBuilder: (context, index) {
-                    final item = history[index];
-                    final tagg =
-                        UniqueKey().toString() + item.mediaId.toString();
-                    return SlideAndScaleAnimation(
-                      child: GestureDetector(
-                        onTap: () {
-                          final sourceIndex = sourceController
-                              .installedMangaExtensions
-                              .indexWhere((e) => e.name == item.sourceName);
-                          if (sourceIndex != -1 ||
-                              item.mangaSourceJson != null) {
-                            final Source source = sourceIndex != -1
-                                ? sourceController
-                                      .installedMangaExtensions[sourceIndex]
-                                : Source.fromJson(
-                                    jsonDecode(item.mangaSourceJson!),
-                                  );
-                            Get.to(
-                              () => ReadPage(
-                                source: source,
-                                link: item.link ?? '',
-                                chapterList: item.chapterList ?? [],
-                                mangaTitle: item.title ?? 'Unknown',
-                                mangaImage: item.image ?? '',
-                                mediaId: item.mediaId?.toString(),
-                                syncId: item.mediaId?.toString(),
-                                initialPage: item.currentPage,
-                              ),
-                            );
-                          }
-                        },
-                        child: StaggeredAnimatedItemWrapper(
-                          baseDuration: const Duration(milliseconds: 1000),
-                          child: _RecentItemCard(
-                            imageUrl: item.image ?? '',
-                            title: item.title ?? '',
-                            progress: item.progress ?? '',
-                            tagg: tagg,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      }),
+    return const SliverToBoxAdapter(
+      child: ContinueReadingSection(),
     );
   }
 }
 
-class _RecentItemCard extends StatelessWidget {
-  final String imageUrl;
-  final String title;
-  final String progress;
-  final String tagg;
-  const _RecentItemCard({
-    required this.imageUrl,
-    required this.title,
-    required this.progress,
-    required this.tagg,
+class ContinueReadingSection extends StatelessWidget {
+  final EdgeInsetsGeometry padding;
+
+  const ContinueReadingSection({
+    super.key,
+    this.padding = const EdgeInsets.fromLTRB(16, 18, 16, 0),
   });
+
+  String _formatPages(int? currentPage, int? totalPages) {
+    if (currentPage == null || totalPages == null || totalPages <= 0) return '';
+    return 'Page ${currentPage + 1} / $totalPages';
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Stack(
+    final isDesktop =
+        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    return Obx(() {
+      final history = localHistoryController.mangaReadingHistory;
+      if (history.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AzyXContainer(
-              height: Platform.isAndroid || Platform.isIOS ? 150 : 230,
-              width: Platform.isAndroid || Platform.isIOS ? 103 : 160,
-              margin: const EdgeInsets.only(right: 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(45),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.5),
-                    blurRadius: 10,
-                    offset: const Offset(2, 2),
-                  ),
-                ],
-              ),
-              child: Hero(
-                tag: tagg,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
-                  child: CachedNetworkImage(
-                    imageUrl: imageUrl,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) => ShimmerEffect(
-                      height: Platform.isAndroid || Platform.isIOS ? 150 : 230,
-                      width: Platform.isAndroid || Platform.isIOS ? 103 : 160,
+            _ContinueSectionHeader(
+              title: 'Continue Reading',
+              count: history.length,
+              onSeeAll: () => Get.to(() => const azyx_history.HistoryScreen()),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: isDesktop ? 280 : 210,
+              child: ListView.separated(
+                physics: const BouncingScrollPhysics(),
+                scrollDirection: Axis.horizontal,
+                itemCount: history.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  final item = history[index];
+                  final cur = item.currentTimeSeconds ?? 0;
+                  final tot = item.totalDurationSeconds ?? 0;
+                  final ratio = tot > 0 ? (cur / tot).clamp(0.0, 1.0) : 0.0;
+                  return _ContinueMediaCard(
+                    imageUrl: item.image ?? '',
+                    videoPath: item.link,
+                    title: item.title ?? 'Unknown',
+                    progressLabel: item.progress ?? 'Chapter 1',
+                    subLabel: _formatPages(
+                      item.currentPage,
+                      item.totalDurationSeconds,
                     ),
-                    errorWidget: (context, url, error) =>
-                        const Icon(Icons.error),
-                  ),
-                ),
+                    sourceLabel: item.sourceName ?? '',
+                    progressRatio: ratio,
+                    isAnime: false,
+                    onTap: () {
+                      final sourceIndex = sourceController
+                          .installedMangaExtensions
+                          .indexWhere((e) => e.name == item.sourceName);
+                      if (sourceIndex != -1 || item.mangaSourceJson != null) {
+                        final Source source = sourceIndex != -1
+                            ? sourceController
+                                  .installedMangaExtensions[sourceIndex]
+                            : Source.fromJson(
+                                jsonDecode(item.mangaSourceJson!),
+                              );
+                        Get.to(
+                          () => ReadPage(
+                            source: source,
+                            link: item.link ?? '',
+                            chapterList: item.chapterList ?? [],
+                            mangaTitle: item.title ?? 'Unknown',
+                            mangaImage: item.image ?? '',
+                            mediaId: item.mediaId?.toString(),
+                            syncId: item.mediaId?.toString(),
+                            initialPage: item.currentPage,
+                          ),
+                        );
+                      } else if (item.mediaId != null) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => MangaDetailsScreen(
+                              tagg: 'continue_manga_${item.mediaId}',
+                              smallMedia: CarousaleData(
+                                id: item.mediaId.toString(),
+                                title: item.title ?? '',
+                                image: item.image ?? '',
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    onDetailsTap: item.mediaId != null
+                        ? () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => MangaDetailsScreen(
+                                  tagg: 'continue_manga_${item.mediaId}',
+                                  smallMedia: CarousaleData(
+                                    id: item.mediaId.toString(),
+                                    title: item.title ?? '',
+                                    image: item.image ?? '',
+                                  ),
+                                ),
+                              ),
+                            )
+                        : null,
+                    onRemoveTap: item.mediaId != null
+                        ? () => localHistoryController
+                              .removeFromReadingHistory(item.mediaId!)
+                        : null,
+                  );
+                },
               ),
             ),
-            if (progress.isNotEmpty)
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: AzyXContainer(
-                  height: 22,
-                  margin: const EdgeInsets.only(right: 10),
-                  decoration: BoxDecoration(
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceBright.withOpacity(0.6),
-                        blurRadius: 10,
-                      ),
-                    ],
-                    color: Theme.of(context).colorScheme.surfaceBright,
-                    borderRadius: const BorderRadius.only(
-                      bottomRight: Radius.circular(10),
-                      topLeft: Radius.circular(25),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Center(
-                      child: AzyXText(
-                        text: progress,
-                        fontSize: 10,
-                        color: Theme.of(context).colorScheme.primary,
-                        fontVariant: FontVariant.bold,
-                      ),
-                    ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+class _ContinueSectionHeader extends StatelessWidget {
+  final String title;
+  final int count;
+  final VoidCallback onSeeAll;
+
+  const _ContinueSectionHeader({
+    required this.title,
+    required this.count,
+    required this.onSeeAll,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDesktop =
+        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    return Row(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Poppins-Bold',
+                    fontSize: isDesktop ? 21 : 18,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                    color: cs.onSurface,
                   ),
                 ),
               ),
-          ],
+              const SizedBox(width: 8),
+              Text(
+                '($count)',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: Platform.isAndroid || Platform.isIOS ? 103 : 160,
-          child: AzyXText(
-            text: title,
-            fontVariant: FontVariant.bold,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
+        InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onSeeAll,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHigh.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: cs.outlineVariant.withValues(alpha: 0.16),
+                width: 0.8,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'History',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 15,
+                  color: cs.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ],
     );
+  }
+}
+
+class _ContinueMediaCard extends StatefulWidget {
+  final String imageUrl;
+  final String? videoPath;
+  final String title;
+  final String progressLabel;
+  final String subLabel;
+  final String sourceLabel;
+  final double progressRatio;
+  final bool isAnime;
+  final VoidCallback onTap;
+  final VoidCallback? onDetailsTap;
+  final VoidCallback? onRemoveTap;
+
+  const _ContinueMediaCard({
+    required this.imageUrl,
+    this.videoPath,
+    required this.title,
+    required this.progressLabel,
+    required this.subLabel,
+    required this.sourceLabel,
+    required this.progressRatio,
+    required this.isAnime,
+    required this.onTap,
+    this.onDetailsTap,
+    this.onRemoveTap,
+  });
+
+  @override
+  State<_ContinueMediaCard> createState() => _ContinueMediaCardState();
+}
+
+class _ContinueMediaCardState extends State<_ContinueMediaCard> {
+  bool _hovered = false;
+
+  String _extractBadgeNumber(String raw) {
+    final match = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(raw);
+    if (match == null) return '1';
+    final val = double.tryParse(match.group(1)!);
+    if (val == null) return match.group(1)!;
+    return val == val.truncateToDouble() ? val.toInt().toString() : val.toString();
+  }
+
+  Widget _overlayIconBtn({
+    required IconData icon,
+    required VoidCallback onTap,
+    required String tooltip,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.62),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.16),
+              width: 0.7,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 13, color: Colors.white),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isMobile = Platform.isAndroid || Platform.isIOS;
+    final cardWidth = isMobile ? 108.0 : 160.0;
+    final posterHeight = isMobile ? 152.0 : 224.0;
+    final progressValue =
+        widget.progressRatio > 0 ? widget.progressRatio : 0.12;
+    final badgeNumber = _extractBadgeNumber(widget.progressLabel);
+    final circleSize = isMobile ? 36.0 : 42.0;
+
+    return Obx(() {
+      final rMult = uiSettingController.radiusMultiplier;
+      final cardRadius = (15.0 * rMult).clamp(4.0, 36.0);
+
+      return MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: SizedBox(
+            width: cardWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: posterHeight,
+                  width: cardWidth,
+                  child: Stack(
+                    children: [
+                      Container(
+                        height: posterHeight,
+                        width: cardWidth,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(cardRadius),
+                          border: Border.all(
+                            color: _hovered
+                                ? cs.primary.withValues(alpha: 0.6)
+                                : cs.outlineVariant.withValues(alpha: 0.14),
+                            width: _hovered ? 1.2 : 0.8,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.42),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(cardRadius),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (widget.imageUrl.isNotEmpty)
+                                AnimatedScale(
+                                  scale: _hovered ? 1.04 : 1.0,
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                  child: CachedNetworkImage(
+                                    imageUrl: widget.imageUrl,
+                                    fit: BoxFit.cover,
+                                    placeholder: (_, __) => ShimmerEffect(
+                                      height: posterHeight,
+                                      width: cardWidth,
+                                    ),
+                                    errorWidget: (_, __, ___) => Container(
+                                      color: cs.surfaceContainerHigh,
+                                      child: Icon(
+                                        widget.isAnime
+                                            ? Icons.movie_outlined
+                                            : Icons.menu_book_outlined,
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else if (LocalThumbnailService.isLocalVideoPath(
+                                widget.videoPath,
+                              ))
+                                AnimatedScale(
+                                  scale: _hovered ? 1.04 : 1.0,
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                  child: LocalVideoThumbnail(
+                                    videoPath: widget.videoPath!,
+                                    width: cardWidth,
+                                    height: posterHeight,
+                                  ),
+                                )
+                              else
+                                Container(
+                                  color: cs.surfaceContainerHigh,
+                                  child: Icon(
+                                    widget.isAnime
+                                        ? Icons.movie_outlined
+                                        : Icons.menu_book_outlined,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                height: 64,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.transparent,
+                                        Colors.black.withValues(alpha: 0.72),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (widget.onDetailsTap != null ||
+                          widget.onRemoveTap != null)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (widget.onDetailsTap != null)
+                                _overlayIconBtn(
+                                  icon: Icons.info_outline_rounded,
+                                  tooltip: 'Details',
+                                  onTap: widget.onDetailsTap!,
+                                ),
+                              if (widget.onRemoveTap != null) ...[
+                                const SizedBox(width: 4),
+                                _overlayIconBtn(
+                                  icon: Icons.close_rounded,
+                                  tooltip: 'Remove',
+                                  onTap: widget.onRemoveTap!,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      Positioned(
+                        bottom: 8,
+                        right: 8,
+                        child: Container(
+                          width: circleSize,
+                          height: circleSize,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.76),
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              M3EProgressIndicator.circularWavy(
+                                value: progressValue,
+                                size: circleSize,
+                                strokeWidth: 2.6,
+                                trackStrokeWidth: 2.6,
+                                wavelength: 9.0,
+                                amplitude: 1.3,
+                                color: cs.primary,
+                                trackColor: Colors.white.withValues(
+                                  alpha: 0.22,
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    badgeNumber,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: cardWidth,
+                  child: Text(
+                    widget.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Poppins-Bold',
+                      fontSize: isMobile ? 12 : 13,
+                      fontWeight: FontWeight.w700,
+                      height: 1.25,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    });
   }
 }
