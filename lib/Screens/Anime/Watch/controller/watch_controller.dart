@@ -25,6 +25,8 @@ import 'package:azyx/Database/isar_models/local_history_item.dart';
 import 'package:azyx/Screens/Anime/Watch/Watchium/watchium_model.dart';
 import 'package:azyx/Screens/Anime/Watch/Watchium/watchium_service.dart';
 import 'package:azyx/Screens/Anime/Watch/Watchium/widgets/watchium_sheet.dart';
+import 'package:azyx/Screens/Anime/Watch/controls/widgets/seek_preview_card.dart';
+import 'package:azyx/Screens/Anime/Watch/preview/seek_preview_engine.dart';
 import 'package:azyx/Screens/Anime/Watch/widgets/bottom_sheets.dart';
 import 'package:azyx/Screens/Anime/Watch/widgets/episode_list_drawer.dart';
 import 'package:azyx/Screens/Anime/Watch/widgets/indicator.dart';
@@ -107,6 +109,20 @@ class WatchController extends GetxController with WidgetsBindingObserver {
   Timer? _brightnessTimer;
   Timer? _positionUpdateTimer;
   Timer? _heartbeatTimer;
+  SeekPreviewEngine? seekPreviewEngine;
+  final Rxn<Duration> scrubPosition = Rxn<Duration>();
+  final RxnDouble scrubFraction = RxnDouble();
+  Map<String, String> _currentHeaders = const {};
+
+  bool get isLocalMedia {
+    final id = animeData.value.id ?? '';
+    if (id.startsWith('local_')) return true;
+    final url = animeData.value.url ?? '';
+    return url.isNotEmpty &&
+        !url.startsWith('http://') &&
+        !url.startsWith('https://');
+  }
+
   StreamSubscription? _roomStateSubscription;
   StreamSubscription<AccelerometerEvent>? _accelerometerSub;
   Worker? _titleBarWorker;
@@ -172,6 +188,7 @@ class WatchController extends GetxController with WidgetsBindingObserver {
       if (referer.isNotEmpty) headers['Referer'] = referer;
       if (origin.isNotEmpty) headers['Origin'] = origin;
     }
+    _currentHeaders = headers;
 
     updateTimer = Timer.periodic(
       const Duration(minutes: 1),
@@ -209,6 +226,11 @@ class WatchController extends GetxController with WidgetsBindingObserver {
             ),
           );
           isPlayerReady.value = true;
+          seekPreviewEngine = SeekPreviewEngine(
+            mainPlayerProvider: () => isPlayerReady.value ? player : null,
+            streamUrlProvider: () => animeData.value.url,
+            headersProvider: () => _currentHeaders,
+          );
           _setupPlayerListeners();
           applySavedProfile();
           if (playerData.url != null && playerData.url!.isNotEmpty) {
@@ -241,7 +263,8 @@ class WatchController extends GetxController with WidgetsBindingObserver {
         final currentEpisode = playerData.episodeList?.firstWhereOrNull(
           (e) => e.number == playerData.number,
         );
-        if (playerData.episodeUrls.isEmpty &&
+        if (!isLocalMedia &&
+            playerData.episodeUrls.isEmpty &&
             currentEpisode != null &&
             currentEpisode.url != null) {
           _fetchFreshEpisodeUrls(currentEpisode, initialStart: initialStart);
@@ -305,7 +328,7 @@ class WatchController extends GetxController with WidgetsBindingObserver {
   }
 
   void _tryNextFallbackLink(String errorMessage) {
-    if (_isSwitchingFallback) return;
+    if (isLocalMedia || _isSwitchingFallback) return;
     final currentUrl = animeData.value.url;
     if (currentUrl != null && currentUrl.isNotEmpty) {
       _failedUrls.add(currentUrl);
@@ -341,6 +364,7 @@ class WatchController extends GetxController with WidgetsBindingObserver {
           nextVideo.headers?['User-Agent'] ??
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     };
+    _currentHeaders = headers;
     player
         .open(
           Media(nextVideo.url, start: position.value, httpHeaders: headers),
@@ -354,7 +378,18 @@ class WatchController extends GetxController with WidgetsBindingObserver {
   void _setupPlayerListeners() {
     player.stream.error.listen((err) {
       log('[MediaKit Player Error] $err');
-      _tryNextFallbackLink(err);
+      final lower = err.toLowerCase();
+      if (lower.contains('cache dumping') ||
+          lower.contains('.glsl') ||
+          lower.contains('cannot open file') ||
+          lower.contains('error running command')) {
+        return;
+      }
+      if (lower.contains('failed to open') ||
+          lower.contains('http error') ||
+          lower.contains('server returned')) {
+        _tryNextFallbackLink(err);
+      }
     });
     player.stream.subtitle.listen((lines) {
       subtitleText.assignAll(lines);
@@ -585,6 +620,7 @@ class WatchController extends GetxController with WidgetsBindingObserver {
   }
 
   void updateEntry() async {
+    if (isLocalMedia) return;
     if (animeData.value.id != null) {
       if (serviceHandler.currentMedia.value.id == null ||
           serviceHandler.currentMedia.value.id != animeData.value.id) {
@@ -692,6 +728,24 @@ class WatchController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> loadEpisodeurl(String url) async {
+    if (isLocalMedia ||
+        (url.isNotEmpty &&
+            !url.startsWith('http://') &&
+            !url.startsWith('https://'))) {
+      _currentHeaders = const {};
+      animeData.value.url = url;
+      localHistoryEntry();
+      if (isNativePlayer) {
+        await _initNativePlayer(
+          url: url,
+          start: Duration.zero,
+          headers: const {},
+        );
+      } else {
+        player.open(Media(url));
+      }
+      return;
+    }
     log("new ${sourceController.activeSource.value!.name!}");
     try {
       final episode = animeData.value.episodeList?.firstWhereOrNull(
@@ -717,24 +771,26 @@ class WatchController extends GetxController with WidgetsBindingObserver {
         );
         animeData.value.episodeUrls = response;
         animeData.value.url = result.url;
+        final headers = <String, String>{
+          'Referer':
+              result.headers?['referer'] ??
+              result.headers?['Referer'] ??
+              sourceController.activeSource.value!.baseUrl!,
+          'Origin':
+              result.headers?['origin'] ??
+              result.headers?['Origin'] ??
+              sourceController.activeSource.value!.baseUrl!,
+          'User-Agent':
+              result.headers?['user-agent'] ??
+              result.headers?['User-Agent'] ??
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        };
+        _currentHeaders = headers;
         localHistoryEntry();
         player.open(
           Media(
             result.url,
-            httpHeaders: {
-              'Referer':
-                  result.headers?['referer'] ??
-                  result.headers?['Referer'] ??
-                  sourceController.activeSource.value!.baseUrl!,
-              'Origin':
-                  result.headers?['origin'] ??
-                  result.headers?['Origin'] ??
-                  sourceController.activeSource.value!.baseUrl!,
-              'User-Agent':
-                  result.headers?['user-agent'] ??
-                  result.headers?['User-Agent'] ??
-                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-            },
+            httpHeaders: headers,
           ),
         );
       } else {
@@ -1148,7 +1204,7 @@ class WatchController extends GetxController with WidgetsBindingObserver {
 
   void changeEpisode(bool isNext) {
     _failedUrls.clear();
-    if (anilistAuthController.userData.value.name != null) {
+    if (!isLocalMedia && anilistAuthController.userData.value.name != null) {
       anilistAddToListController.updateAnimeProgress(
         animeData.value,
         double.tryParse(episodeNumber.value)?.toInt() ?? 1,
@@ -1181,7 +1237,7 @@ class WatchController extends GetxController with WidgetsBindingObserver {
 
   void onEpisodeSelected(Episode item) {
     _failedUrls.clear();
-    if (anilistAuthController.userData.value.name != null) {
+    if (!isLocalMedia && anilistAuthController.userData.value.name != null) {
       anilistAddToListController.updateAnimeProgress(
         animeData.value,
         double.tryParse(episodeNumber.value)?.toInt() ?? 1,
@@ -1956,6 +2012,40 @@ class WatchController extends GetxController with WidgetsBindingObserver {
                                 ],
                               ),
                               const SizedBox(height: 6),
+                              if (!isNativePlayer &&
+                                  seekPreviewEngine != null &&
+                                  scrubPosition.value != null)
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    const cardWidth = 168.0;
+                                    final maxLeft =
+                                        (constraints.maxWidth - cardWidth)
+                                            .clamp(0.0, double.infinity);
+                                    final fraction =
+                                        (scrubFraction.value ?? 0.0)
+                                            .clamp(0.0, 1.0);
+                                    final left =
+                                        (fraction * constraints.maxWidth -
+                                                cardWidth / 2)
+                                            .clamp(0.0, maxLeft);
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: SizedBox(
+                                        width: constraints.maxWidth,
+                                        child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: Transform.translate(
+                                            offset: Offset(left, 0),
+                                            child: SeekPreviewCard(
+                                              engine: seekPreviewEngine!,
+                                              position: scrubPosition.value!,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
                               CustomSlider(
                                 min: 0.0,
                                 max: totalDuration.value.inSeconds > 0
@@ -1985,15 +2075,42 @@ class WatchController extends GetxController with WidgetsBindingObserver {
                                   thumbHeight: 20,
                                   thumbCornerRadius: 2,
                                 ),
+                                onDragStart: (value) {
+                                  if (!isNativePlayer &&
+                                      seekPreviewEngine != null) {
+                                    final dur = Duration(
+                                      seconds: value.toInt(),
+                                    );
+                                    scrubPosition.value = dur;
+                                    final maxSec =
+                                        totalDuration.value.inSeconds;
+                                    scrubFraction.value = maxSec > 0
+                                        ? (value / maxSec).clamp(0.0, 1.0)
+                                        : 0.0;
+                                    seekPreviewEngine!.seek(dur);
+                                  }
+                                },
                                 onDragEnd: (value) {
+                                  scrubPosition.value = null;
+                                  scrubFraction.value = null;
+                                  seekPreviewEngine?.stop();
                                   seekTo(Duration(seconds: value.toInt()));
                                   player.play();
                                 },
                                 isLocked: isControlsLocked.value,
                                 onChanged: (value) {
-                                  position.value = Duration(
-                                    seconds: value.toInt(),
-                                  );
+                                  final dur = Duration(seconds: value.toInt());
+                                  position.value = dur;
+                                  if (!isNativePlayer &&
+                                      seekPreviewEngine != null) {
+                                    scrubPosition.value = dur;
+                                    final maxSec =
+                                        totalDuration.value.inSeconds;
+                                    scrubFraction.value = maxSec > 0
+                                        ? (value / maxSec).clamp(0.0, 1.0)
+                                        : 0.0;
+                                    seekPreviewEngine!.seek(dur);
+                                  }
                                 },
                               ),
                               const SizedBox(height: 6),
@@ -2378,6 +2495,8 @@ class WatchController extends GetxController with WidgetsBindingObserver {
       sub.cancel();
     }
     _nativeSubs.clear();
+    seekPreviewEngine?.dispose();
+    seekPreviewEngine = null;
     if (isPlayerReady.value) {
       if (isNativePlayer) {
         nativeController?.dispose();
