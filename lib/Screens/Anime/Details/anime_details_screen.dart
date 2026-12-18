@@ -26,6 +26,7 @@ import 'package:azyx/Screens/Anime/Details/widgets/section_tabs.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/side_column.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/synopsis_block.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/tags_section.dart';
+import 'package:azyx/Screens/Manga/Details/manga_details_screen.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/up_next_strip.dart';
 import 'package:azyx/Widgets/common/comments_section.dart';
 import 'package:flutter/material.dart';
@@ -217,13 +218,15 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                               decoration: BoxDecoration(
                                 color: inCat
                                     ? cs.primary.withValues(alpha: 0.14)
-                                    : cs.surface.withValues(alpha: 0.4),
+                                    : cs.surfaceContainerHigh.withValues(
+                                        alpha: 0.32,
+                                      ),
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: inCat
-                                      ? cs.primary.withValues(alpha: 0.5)
+                                      ? cs.primary.withValues(alpha: 0.45)
                                       : cs.outlineVariant.withValues(
-                                          alpha: 0.16,
+                                          alpha: 0.15,
                                         ),
                                   width: inCat ? 1.1 : 0.8,
                                 ),
@@ -241,15 +244,31 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
-                                    child: Text(
-                                      cat.name ?? 'Category',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: inCat
-                                            ? cs.primary
-                                            : cs.onSurface,
-                                      ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          cat.name ?? 'Category',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: inCat
+                                                ? cs.primary
+                                                : cs.onSurface,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 1),
+                                        Text(
+                                          '${cat.anilistIds?.length ?? 0} titles',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: cs.onSurfaceVariant
+                                                .withValues(alpha: 0.78),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   Icon(
@@ -271,8 +290,9 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                       ),
                     ),
                   const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () async {
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () async {
                       var categoryName = '';
                       final created = await AzyxDialog.show<String>(
                         sheetCtx,
@@ -280,16 +300,52 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                         icon: Icons.create_new_folder_rounded,
                         child: TextFormField(
                           autofocus: true,
+                          style: TextStyle(
+                            color: cs.onSurface,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
                           onChanged: (v) => categoryName = v,
                           decoration: InputDecoration(
                             hintText: 'Category name...',
+                            hintStyle: TextStyle(
+                              color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+                            ),
+                            prefixIcon: Icon(
+                              Icons.folder_outlined,
+                              size: 19,
+                              color: cs.onSurfaceVariant,
+                            ),
                             filled: true,
-                            fillColor: cs.surfaceContainerHighest.withValues(
-                              alpha: 0.45,
+                            fillColor: cs.surfaceContainerHigh.withValues(
+                              alpha: 0.4,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 14,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide.none,
+                              borderSide: BorderSide(
+                                color: cs.outlineVariant.withValues(
+                                  alpha: 0.2,
+                                ),
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: cs.outlineVariant.withValues(
+                                  alpha: 0.2,
+                                ),
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: cs.primary,
+                                width: 1.4,
+                              ),
                             ),
                           ),
                           onFieldSubmitted: (v) =>
@@ -297,10 +353,29 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                         ),
                         actions: [
                           TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: cs.onSurfaceVariant,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
                             onPressed: () => Navigator.of(sheetCtx).pop(),
                             child: const Text('Cancel'),
                           ),
                           FilledButton(
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
                             onPressed: () => Navigator.of(sheetCtx)
                                 .pop(categoryName.trim()),
                             child: const Text('Create'),
@@ -313,12 +388,30 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                         setSheetState(() {});
                       }
                     },
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Create Category'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      decoration: BoxDecoration(
+                        color: cs.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: cs.primary.withValues(alpha: 0.28),
+                          width: 0.9,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_rounded, size: 18, color: cs.primary),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Create Category',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: cs.primary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -376,10 +469,34 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     );
   }
 
-  void _navigateToMedia(int targetId) {
-    Navigator.of(
-      context,
-    ).push(AnimeDetailsScreen.route(id: targetId, tagg: 'anime_$targetId'));
+  void _navigateToMedia(int targetId, List<PosterRowItem> pool) {
+    final item = pool.firstWhereOrNull((e) => e.id == targetId);
+    final isManga = (item?.mediaType ?? '').toUpperCase() == 'MANGA';
+    final preview = item != null
+        ? CarousaleData(
+            id: item.id.toString(),
+            title: item.title,
+            image: item.coverImage ?? '',
+          )
+        : null;
+    if (isManga) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MangaDetailsScreen(
+            tagg: 'manga_$targetId',
+            smallMedia: preview,
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      AnimeDetailsScreen.route(
+        id: targetId,
+        tagg: 'anime_$targetId',
+        smallMedia: preview,
+      ),
+    );
   }
 
   @override
@@ -653,7 +770,11 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                               PosterRow(
                                                 title: 'Related',
                                                 items: relations,
-                                                onItemTapped: _navigateToMedia,
+                                                onItemTapped: (id) =>
+                                                    _navigateToMedia(
+                                                      id,
+                                                      relations,
+                                                    ),
                                               ),
                                             if (relations.isNotEmpty &&
                                                 recommendations.isNotEmpty)
@@ -663,7 +784,11 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                                                 title: 'Fans also liked',
                                                 isSubheading: true,
                                                 items: recommendations,
-                                                onItemTapped: _navigateToMedia,
+                                                onItemTapped: (id) =>
+                                                    _navigateToMedia(
+                                                      id,
+                                                      recommendations,
+                                                    ),
                                               ),
                                           ],
                                           if (media.siteUrl != null &&

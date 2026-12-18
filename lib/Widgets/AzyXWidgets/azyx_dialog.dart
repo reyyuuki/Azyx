@@ -18,7 +18,7 @@ class AzyxDialog {
     return showDialog<T>(
       context: context,
       barrierDismissible: barrierDismissible,
-      barrierColor: Colors.black.withValues(alpha: 0.6),
+      barrierColor: Colors.black.withValues(alpha: 0.68),
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: Colors.transparent,
@@ -32,17 +32,17 @@ class AzyxDialog {
             child: Container(
               padding: padding,
               decoration: BoxDecoration(
-                color: cs.surfaceContainerHigh,
+                color: cs.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: cs.outlineVariant.withValues(alpha: 0.25),
+                  color: cs.outlineVariant.withValues(alpha: 0.18),
                   width: 0.9,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.4),
-                    blurRadius: 28,
-                    offset: const Offset(0, 12),
+                    color: Colors.black.withValues(alpha: 0.48),
+                    blurRadius: 32,
+                    offset: const Offset(0, 14),
                   ),
                 ],
               ),
@@ -59,13 +59,19 @@ class AzyxDialog {
                             height: 38,
                             decoration: BoxDecoration(
                               color: resolvedIconColor.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(11),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: resolvedIconColor.withValues(
+                                  alpha: 0.24,
+                                ),
+                                width: 0.8,
+                              ),
                             ),
                             alignment: Alignment.center,
                             child: Icon(
                               icon,
                               color: resolvedIconColor,
-                              size: 20,
+                              size: 19,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -129,16 +135,25 @@ class AzyxDialog {
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: cs.onSurfaceVariant,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(cancelLabel),
         ),
         FilledButton(
-          style: isDestructive
-              ? FilledButton.styleFrom(
-                  backgroundColor: cs.error,
-                  foregroundColor: cs.onError,
-                )
-              : null,
+          style: FilledButton.styleFrom(
+            backgroundColor: isDestructive ? cs.error : cs.primary,
+            foregroundColor: isDestructive ? cs.onError : cs.onPrimary,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(confirmLabel),
         ),

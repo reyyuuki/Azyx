@@ -23,7 +23,7 @@ class AzyxBottomSheet {
       enableDrag: enableDrag,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.55),
+      barrierColor: Colors.black.withValues(alpha: 0.65),
       builder: (sheetContext) {
         final mq = MediaQuery.of(sheetContext);
         final maxH = maxHeightFactor != null
@@ -45,19 +45,19 @@ class AzyxBottomSheet {
                   width: double.infinity,
                   padding: padding,
                   decoration: BoxDecoration(
-                    color: cs.surfaceContainer,
+                    color: cs.surfaceContainerLow,
                     borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(28),
+                      top: Radius.circular(26),
                     ),
                     border: Border.all(
-                      color: cs.outlineVariant.withValues(alpha: 0.22),
-                      width: 0.8,
+                      color: cs.outlineVariant.withValues(alpha: 0.18),
+                      width: 0.9,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        blurRadius: 28,
-                        offset: const Offset(0, -6),
+                        color: Colors.black.withValues(alpha: 0.45),
+                        blurRadius: 32,
+                        offset: const Offset(0, -8),
                       ),
                     ],
                   ),
@@ -68,12 +68,12 @@ class AzyxBottomSheet {
                       if (showDragHandle)
                         Center(
                           child: Container(
-                            width: 38,
+                            width: 36,
                             height: 4,
                             margin: const EdgeInsets.only(bottom: 14),
                             decoration: BoxDecoration(
                               color: cs.onSurfaceVariant.withValues(
-                                alpha: 0.35,
+                                alpha: 0.28,
                               ),
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -84,14 +84,18 @@ class AzyxBottomSheet {
                           children: [
                             if (icon != null) ...[
                               Container(
-                                width: 40,
-                                height: 40,
+                                width: 38,
+                                height: 38,
                                 decoration: BoxDecoration(
                                   color: cs.primary.withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: cs.primary.withValues(alpha: 0.24),
+                                    width: 0.8,
+                                  ),
                                 ),
                                 alignment: Alignment.center,
-                                child: Icon(icon, color: cs.primary, size: 20),
+                                child: Icon(icon, color: cs.primary, size: 19),
                               ),
                               const SizedBox(width: 12),
                             ],
@@ -120,14 +124,35 @@ class AzyxBottomSheet {
                                 ],
                               ),
                             ),
-                            IconButton.filledTonal(
-                              onPressed: () =>
-                                  Navigator.of(sheetContext).pop(),
-                              icon: const Icon(Icons.close_rounded, size: 19),
+                            InkWell(
+                              onTap: () => Navigator.of(sheetContext).pop(),
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: cs.surfaceContainerHighest.withValues(
+                                    alpha: 0.48,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: cs.outlineVariant.withValues(
+                                      alpha: 0.16,
+                                    ),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 18,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
                       ],
                       Flexible(fit: FlexFit.loose, child: child),
                     ],

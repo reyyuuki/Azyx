@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:azyx/Controllers/offline_controller.dart';
 import 'package:azyx/Database/isar_models/category.dart';
 import 'package:azyx/Database/isar_models/offline_item.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_dialog.dart';
 import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -41,84 +42,89 @@ class _ManageLibraryScreenState extends State<ManageLibraryScreen>
     super.dispose();
   }
 
-  void _showAddCategoryDialog(BuildContext context, ColorScheme cs) {
-    final textCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: AlertDialog(
-          backgroundColor: cs.surfaceContainerHigh.withOpacity(0.9),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: cs.outlineVariant.withOpacity(0.2)),
-          ),
-          title: Text(
-            'New Category',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              color: cs.onSurface,
-            ),
-          ),
-          content: TextField(
-            controller: textCtrl,
-            autofocus: true,
-            style: TextStyle(color: cs.onSurface),
-            decoration: InputDecoration(
-              hintText: 'Category Name',
-              hintStyle: TextStyle(color: cs.onSurfaceVariant.withOpacity(0.5)),
-              filled: true,
-              fillColor: cs.surfaceContainerLow,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none,
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 14,
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                'Cancel',
-                style: TextStyle(
-                  color: cs.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final name = textCtrl.text.trim();
-                if (name.isNotEmpty) {
-                  if (widget.isManga) {
-                    offlineController.createMangaCategory(name);
-                  } else {
-                    offlineController.createCategory(name);
-                  }
-                  Navigator.pop(ctx);
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: cs.primary,
-                foregroundColor: cs.onPrimary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Text(
-                'Create',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ),
-          ],
+  void _showAddCategoryDialog(BuildContext context, ColorScheme cs) async {
+    var categoryName = '';
+    final created = await AzyxDialog.show<String>(
+      context,
+      title: 'New Category',
+      icon: Icons.create_new_folder_rounded,
+      child: TextFormField(
+        autofocus: true,
+        style: TextStyle(
+          color: cs.onSurface,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
         ),
+        onChanged: (v) => categoryName = v,
+        decoration: InputDecoration(
+          hintText: 'Category name...',
+          hintStyle: TextStyle(
+            color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+          ),
+          prefixIcon: Icon(
+            Icons.folder_outlined,
+            size: 19,
+            color: cs.onSurfaceVariant,
+          ),
+          filled: true,
+          fillColor: cs.surfaceContainerHigh.withValues(alpha: 0.4),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 14,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(
+              color: cs.outlineVariant.withValues(alpha: 0.2),
+            ),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(
+              color: cs.outlineVariant.withValues(alpha: 0.2),
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(
+              color: cs.primary,
+              width: 1.4,
+            ),
+          ),
+        ),
+        onFieldSubmitted: (v) => Navigator.of(context).pop(v.trim()),
       ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: cs.onSurfaceVariant,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onPressed: () => Navigator.of(context).pop(categoryName.trim()),
+          child: const Text('Create'),
+        ),
+      ],
     );
+    if (created != null && created.isNotEmpty) {
+      if (widget.isManga) {
+        offlineController.createMangaCategory(created);
+      } else {
+        offlineController.createCategory(created);
+      }
+    }
   }
 
   void _showRenameCategoryDialog(
