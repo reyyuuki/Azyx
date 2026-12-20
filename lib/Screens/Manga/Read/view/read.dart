@@ -13,6 +13,7 @@ import 'package:azyx/utils/utils.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:azyx/Controllers/local_history_controller.dart';
 import 'package:azyx/Database/isar_models/local_history_item.dart';
 import 'dart:convert';
@@ -67,6 +68,8 @@ class _ReadPageState extends State<ReadPage> {
   Worker? _layoutWorker;
   Worker? _directionWorker;
   bool _isLoadingNext = false;
+  bool _pendingInitialJump = false;
+  bool _userHasScrolled = false;
   int _loadGeneration = 0;
   final List<Chapter> pagesChapters = [];
   final Rx<int> relativeCurrentPage = 0.obs;
@@ -77,9 +80,12 @@ class _ReadPageState extends State<ReadPage> {
     super.initState();
     log('[AzyX Reader] initState: widget.link = ${widget.link}');
     log(
-      '[AzyX Reader] initState: chapterList length = ${widget.chapterList.length}',
+      '[AzyX Reader] initState: chapterList length = ${widget.chapterList.length}, initialPage = ${widget.initialPage}',
     );
-    _currentPage.value = widget.initialPage ?? 1;
+    _currentPage.value =
+        (widget.initialPage != null && widget.initialPage! >= 0)
+            ? widget.initialPage!
+            : 0;
     chapterUrl.value = widget.link;
     final savedWidth = ReaderKeys.pageWidth.get<double>(Get.width - 200);
     pageWidth.value = savedWidth.clamp(360.0, Get.width);
@@ -114,7 +120,6 @@ class _ReadPageState extends State<ReadPage> {
     }
     loadPages();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    updateEntry();
   }
 
   @override
@@ -127,6 +132,10 @@ class _ReadPageState extends State<ReadPage> {
     _layoutWorker = null;
     _directionWorker?.dispose();
     _directionWorker = null;
+    if (pagesList.isNotEmpty && !_pendingInitialJump) {
+      _saveCurrentAlignment();
+      localHistoryEntry();
+    }
     _focusNode.dispose();
     if (AzyxTitleBar.isDesktop) {
       AzyxTitleBar.isHiddenInPlayer.value = false;
@@ -135,6 +144,51 @@ class _ReadPageState extends State<ReadPage> {
       }
     }
     super.dispose();
+  }
+
+  String _alignmentStorageKey(String link) {
+    return '${widget.mediaId ?? widget.mangaTitle}::$link';
+  }
+
+  void _saveCurrentAlignment() {
+    if (pagesList.isEmpty || chapterUrl.value.isEmpty) return;
+    final curPage = _getPageIndexInChapter(_currentPage.value);
+    final maxIdx = pagesList.length - 1;
+    final chapterPageIndex = curPage > 0
+        ? (curPage - 1)
+        : _currentPage.value.clamp(0, maxIdx);
+    try {
+      final raw = ReaderKeys.pageAlignments.get<String>('{}');
+      final decoded = jsonDecode(raw);
+      final Map<String, dynamic> map = decoded is Map<String, dynamic>
+          ? Map<String, dynamic>.from(decoded)
+          : <String, dynamic>{};
+      map[_alignmentStorageKey(chapterUrl.value)] = {
+        'page': chapterPageIndex,
+        'align': pageViewController.currentAlignment,
+      };
+      if (map.length > 100) {
+        map.remove(map.keys.first);
+      }
+      ReaderKeys.pageAlignments.set(jsonEncode(map));
+    } catch (_) {}
+  }
+
+  double? _loadSavedAlignment(String link, int expectedPage) {
+    try {
+      final raw = ReaderKeys.pageAlignments.get<String>('{}');
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      final entry = decoded[_alignmentStorageKey(link)];
+      if (entry is Map) {
+        final savedPage = entry['page'];
+        final savedAlign = entry['align'];
+        if (savedPage is int && savedPage == expectedPage && savedAlign is num) {
+          return savedAlign.toDouble().clamp(-5.0, 1.0);
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
@@ -182,11 +236,15 @@ class _ReadPageState extends State<ReadPage> {
     return KeyEventResult.ignored;
   }
 
-  void localHistoryEntry() {
+  void localHistoryEntry({bool sync = false}) {
     log("media id: ${widget.mediaId}");
     final curPage = _getPageIndexInChapter(_currentPage.value);
     final totPages = _getTotalPagesInChapter(_currentPage.value);
     final finalTotal = totPages > 0 ? totPages : pagesList.length;
+    final maxIdx = pagesList.isEmpty ? 0 : pagesList.length - 1;
+    final chapterPageIndex = curPage > 0
+        ? (curPage - 1)
+        : _currentPage.value.clamp(0, maxIdx);
     final entry = LocalHistoryItem()
       ..mediaId = int.tryParse(widget.mediaId ?? '')
       ..title = widget.mangaTitle
@@ -194,13 +252,17 @@ class _ReadPageState extends State<ReadPage> {
       ..link = chapterUrl.value
       ..sourceName = widget.source.name
       ..progress = chapterTitle.value
-      ..currentPage = _currentPage.value
-      ..currentTimeSeconds = curPage > 0 ? curPage : (_currentPage.value + 1)
+      ..currentPage = chapterPageIndex
+      ..currentTimeSeconds = chapterPageIndex + 1
       ..totalDurationSeconds = finalTotal > 0 ? finalTotal : null
       ..mediaType = HistoryMediaType.manga
       ..chapterList = widget.chapterList
       ..mangaSourceJson = jsonEncode(widget.source.toJson());
-    Future.microtask(() => localHistoryController.addToReadingHistory(entry));
+    if (sync) {
+      localHistoryController.addToReadingHistory(entry);
+    } else {
+      Future.microtask(() => localHistoryController.addToReadingHistory(entry));
+    }
   }
 
   void updateEntry() async {
@@ -265,13 +327,26 @@ class _ReadPageState extends State<ReadPage> {
       pagesChapters.addAll(newChapters);
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
+      final targetInitialPage =
+          (_isFirstLoad && widget.initialPage != null && pages.isNotEmpty)
+          ? widget.initialPage!.clamp(0, pages.length - 1)
+          : 0;
+      final savedAlign = _isFirstLoad
+          ? _loadSavedAlignment(chapterUrl.value, targetInitialPage)
+          : null;
+      _pendingInitialJump =
+          _isFirstLoad && (targetInitialPage > 0 || savedAlign != null);
+      _userHasScrolled = false;
+      _currentPage.value = targetInitialPage;
       pagesList.value = pages;
       totalImages.value = pages.length;
-      relativeCurrentPage.value = 0;
+      relativeCurrentPage.value = targetInitialPage;
       relativeTotalPages.value = pages.length;
       hasPreviousChapter.value = index < widget.chapterList.length - 1;
       hasNextChapter.value = index > 0;
-      localHistoryEntry();
+      if (!_pendingInitialJump) {
+        updateEntry();
+      }
       if (Get.isRegistered<DiscordRPCController>()) {
         DiscordRPCController.instance.updateMangaPresence(
           title: widget.mangaTitle,
@@ -279,18 +354,49 @@ class _ReadPageState extends State<ReadPage> {
           mediaId: widget.mediaId,
           chapterNumber: currentChapter.number?.toString() ?? '${index + 1}',
           chapterTitle: currentChapter.title,
-          currentPage: 1,
+          currentPage: targetInitialPage + 1,
           totalPages: pages.length,
         );
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && generation == _loadGeneration) {
           if (_isFirstLoad) {
-            if (widget.initialPage != null && widget.initialPage! > 0) {
-              pageViewController.moveToPage(widget.initialPage!);
+            if (targetInitialPage > 0 || savedAlign != null) {
+              final targetAlign = savedAlign ?? 0.15;
+              pageViewController.jumpToPage(
+                targetInitialPage,
+                alignment: targetAlign,
+              );
+              Future.delayed(const Duration(milliseconds: 150), () {
+                if (!mounted ||
+                    generation != _loadGeneration ||
+                    _userHasScrolled) {
+                  return;
+                }
+                if (_pendingInitialJump) {
+                  pageViewController.jumpToPage(
+                    targetInitialPage,
+                    alignment: targetAlign,
+                  );
+                }
+              });
+              Future.delayed(const Duration(milliseconds: 500), () {
+                if (!mounted || generation != _loadGeneration) return;
+                if (_pendingInitialJump) {
+                  if (!_userHasScrolled) {
+                    pageViewController.jumpToPage(
+                      targetInitialPage,
+                      alignment: targetAlign,
+                    );
+                  }
+                  _pendingInitialJump = false;
+                  updateEntry();
+                }
+              });
             }
             _isFirstLoad = false;
           } else {
+            _pendingInitialJump = false;
             pageViewController.jumpToPage(0);
           }
         }
@@ -433,12 +539,31 @@ class _ReadPageState extends State<ReadPage> {
             if (pagesList.isEmpty) {
               return const Center(child: LoadingIndicatorM3E());
             }
-            return GestureDetector(
-              onTap: () => isShowed.value = !isShowed.value,
-              behavior: HitTestBehavior.translucent,
-              child: MangaPageView(
+            return NotificationListener<UserScrollNotification>(
+              onNotification: (notification) {
+                if (notification.direction != ScrollDirection.idle) {
+                  _userHasScrolled = true;
+                  _pendingInitialJump = false;
+                }
+                return false;
+              },
+              child: GestureDetector(
                 onTap: () => isShowed.value = !isShowed.value,
+                behavior: HitTestBehavior.translucent,
+                child: MangaPageView(
+                onTap: () => isShowed.value = !isShowed.value,
+                onScrollEnd: () {
+                  if (_pendingInitialJump || pagesList.isEmpty) return;
+                  _saveCurrentAlignment();
+                  localHistoryEntry();
+                },
                 pageCount: pagesList.length,
+                initialPage:
+                    (_isFirstLoad &&
+                        widget.initialPage != null &&
+                        pagesList.isNotEmpty)
+                    ? widget.initialPage!.clamp(0, pagesList.length - 1)
+                    : 0,
                 controller: pageViewController,
                 mode: readingLayout.value,
                 options: MangaPageViewOptions(
@@ -463,6 +588,9 @@ class _ReadPageState extends State<ReadPage> {
                       : 0,
                 ),
                 onPageChange: (index) {
+                  if (_pendingInitialJump) {
+                    return;
+                  }
                   _currentPage.value = index;
                   if (index < 0 || index >= pagesChapters.length) return;
                   final url = (index < pagesList.length)
@@ -522,10 +650,12 @@ class _ReadPageState extends State<ReadPage> {
                                   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                             }
                           : page.headers,
-                      placeholder: (context, _) => Container(
-                        alignment: Alignment.center,
-                        height: 300,
-                        child: const LoadingIndicatorM3E(),
+                      placeholder: (context, _) => AspectRatio(
+                        aspectRatio: 0.65,
+                        child: Container(
+                          alignment: Alignment.center,
+                          child: const LoadingIndicatorM3E(),
+                        ),
                       ),
                       errorWidget: (context, url, error) => Container(
                         alignment: Alignment.center,
@@ -624,6 +754,7 @@ class _ReadPageState extends State<ReadPage> {
                 onEndEdgeDrag: hasNextChapter.value
                     ? () => navigateChapter(true)
                     : null,
+              ),
               ),
             );
           }),

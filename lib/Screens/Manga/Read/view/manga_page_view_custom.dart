@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:photo_view/photo_view.dart';
@@ -51,6 +52,8 @@ class MangaPageViewOptions {
 class MangaPageViewController {
   PreloadPageController? pagedController;
   ItemScrollController? continuousController;
+  int currentPage = 0;
+  double currentAlignment = 0.0;
   final List<void Function(int)> _listeners = [];
   void addPageChangeListener(void Function(int) listener) {
     _listeners.add(listener);
@@ -76,12 +79,12 @@ class MangaPageViewController {
       );
     }
   }
-  void jumpToPage(int page) {
+  void jumpToPage(int page, {double alignment = 0.0}) {
     if (pagedController != null && pagedController!.hasClients) {
       pagedController!.jumpToPage(page);
     }
     if (continuousController != null) {
-      continuousController!.jumpTo(index: page);
+      continuousController!.jumpTo(index: page, alignment: alignment);
     }
   }
   void dispose() {
@@ -103,6 +106,8 @@ class MangaPageView extends StatefulWidget {
   final VoidCallback? onStartEdgeDrag;
   final VoidCallback? onEndEdgeDrag;
   final VoidCallback? onTap;
+  final VoidCallback? onScrollEnd;
+  final int initialPage;
   const MangaPageView({
     super.key,
     required this.pageCount,
@@ -117,6 +122,8 @@ class MangaPageView extends StatefulWidget {
     this.onStartEdgeDrag,
     this.onEndEdgeDrag,
     this.onTap,
+    this.onScrollEnd,
+    this.initialPage = 0,
   });
   @override
   State<MangaPageView> createState() => _MangaPageViewState();
@@ -145,6 +152,9 @@ class _MangaPageViewState extends State<MangaPageView>
   @override
   void initState() {
     super.initState();
+    _internalCurrentPage = widget.pageCount > 0
+        ? widget.initialPage.clamp(0, widget.pageCount - 1)
+        : 0;
     _photoViewController = PhotoViewController();
     _photoViewScaleStateController = PhotoViewScaleStateController();
     HardwareKeyboard.instance.addHandler(_handleKeyPress);
@@ -219,6 +229,8 @@ class _MangaPageViewState extends State<MangaPageView>
     }
     if (mostVisibleItem == null) return;
     final index = mostVisibleItem.index;
+    widget.controller.currentPage = index;
+    widget.controller.currentAlignment = mostVisibleItem.itemLeadingEdge;
     if (index != _internalCurrentPage) {
       _internalCurrentPage = index;
       widget.onPageChange(index);
@@ -314,6 +326,20 @@ class _MangaPageViewState extends State<MangaPageView>
       _photoViewScaleStateController.reset();
     }
   }
+  void _safeSetState(VoidCallback fn) {
+    if (!mounted) return;
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.persistentCallbacks ||
+        phase == SchedulerPhase.midFrameMicrotasks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(fn);
+        }
+      });
+    } else {
+      setState(fn);
+    }
+  }
   bool _handleScrollNotification(ScrollNotification notification) {
     if (notification is OverscrollNotification) {
       final overscroll = notification.overscroll;
@@ -321,7 +347,7 @@ class _MangaPageViewState extends State<MangaPageView>
       final isEnd = overscroll > 0;
       if ((isStart && widget.onStartEdgeDrag != null) ||
           (isEnd && widget.onEndEdgeDrag != null)) {
-        setState(() {
+        _safeSetState(() {
           _dragOffset += overscroll;
           final threshold = widget.options.edgeIndicatorContainerSize;
           _isTriggered = _dragOffset.abs() > threshold;
@@ -335,7 +361,17 @@ class _MangaPageViewState extends State<MangaPageView>
           widget.onEndEdgeDrag!();
         }
       }
-      setState(() {
+      if (widget.mode == MangaPageViewMode.continuous) {
+        final positions = _itemPositionsListener.itemPositions.value;
+        for (final pos in positions) {
+          if (pos.index == _internalCurrentPage) {
+            widget.controller.currentAlignment = pos.itemLeadingEdge;
+            break;
+          }
+        }
+        widget.onScrollEnd?.call();
+      }
+      _safeSetState(() {
         _dragOffset = 0.0;
         _isTriggered = false;
       });
@@ -353,6 +389,8 @@ class _MangaPageViewState extends State<MangaPageView>
         reverse: widget.direction.reversed,
         onPageChanged: (index) {
           _internalCurrentPage = index;
+          widget.controller.currentPage = index;
+          widget.controller.currentAlignment = 0.0;
           widget.onPageChange(index);
           widget.controller.notifyPageChange(index);
         },
@@ -372,10 +410,14 @@ class _MangaPageViewState extends State<MangaPageView>
     );
   }
   Widget _buildContinuousView() {
+    final safeInitialIndex = widget.pageCount > 0
+        ? widget.initialPage.clamp(0, widget.pageCount - 1)
+        : 0;
     return NotificationListener<ScrollNotification>(
       onNotification: _handleScrollNotification,
       child: ScrollablePositionedList.builder(
         itemCount: widget.pageCount,
+        initialScrollIndex: safeInitialIndex,
         itemScrollController: _itemScrollController,
         scrollOffsetController: _scrollOffsetController,
         itemPositionsListener: _itemPositionsListener,

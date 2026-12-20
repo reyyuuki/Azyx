@@ -7,7 +7,7 @@ enum ThemeKeys {
   customHexColor,
   darkSurfaceStyle,
 }
-enum AppKeys { gradient }
+enum AppKeys { gradient, lastTab }
 enum AuthKeys {
   anilistToken,
   malAuthToken,
@@ -93,5 +93,6 @@ enum ReaderKeys {
   pageWidth,
   readingMode,
   readingDirection,
+  pageAlignments,
 }
 
