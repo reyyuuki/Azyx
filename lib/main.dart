@@ -19,6 +19,8 @@ import 'package:azyx/Controllers/settings_controller.dart';
 import 'package:azyx/Controllers/source/source_controller.dart';
 import 'package:azyx/Controllers/ui_setting_controller.dart';
 import 'package:azyx/Database/database.dart';
+import 'package:azyx/Database/keys/data_keys.dart';
+import 'package:azyx/Database/kv_helper.dart';
 import 'package:azyx/Providers/theme_provider.dart';
 import 'package:azyx/Screens/Anime/anime_screen.dart';
 import 'package:azyx/Screens/Home/home_screen.dart';
@@ -58,6 +60,15 @@ class MyCustomScrollBehavior extends MaterialScrollBehavior {
     PointerDeviceKind.trackpad,
     PointerDeviceKind.stylus,
   };
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return child;
+  }
 }
 
 List<String> _launchArgs = const [];
@@ -248,6 +259,10 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    final savedTab = AppKeys.lastTab.get<int>(index.value);
+    if (savedTab >= 0 && savedTab < _screens.length) {
+      index.value = savedTab;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       deepLink();
       UpdateNotifier.autoCheckUpdate(context);
@@ -285,6 +300,7 @@ class _HomePageState extends State<HomePage> {
                   selectedIndex: index.value,
                   onDestinationSelected: (newIndex) {
                     index.value = newIndex;
+                    AppKeys.lastTab.set(newIndex);
                   },
                 ),
               ),
@@ -317,6 +333,7 @@ class _HomePageState extends State<HomePage> {
           index: index.value,
           onChanged: (newIndex) {
             index.value = newIndex;
+            AppKeys.lastTab.set(newIndex);
           },
         ),
       ),
