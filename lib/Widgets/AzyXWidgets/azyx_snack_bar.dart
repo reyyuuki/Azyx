@@ -7,6 +7,8 @@ void azyxSnackBar(
   double? width,
   Icon? icon,
   Duration? duration,
+  String? actionLabel,
+  VoidCallback? onAction,
 }) {
   final context = Get.context ?? Get.overlayContext;
   if (context == null) return;
@@ -109,6 +111,31 @@ void azyxSnackBar(
             ],
           ),
         ),
+        if (actionLabel != null && onAction != null) ...[
+          const SizedBox(width: 8),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: colorScheme.primary,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () {
+              if (Get.isSnackbarOpen) {
+                Get.closeCurrentSnackbar();
+              }
+              onAction();
+            },
+            child: Text(
+              actionLabel,
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ],
     ),
   );

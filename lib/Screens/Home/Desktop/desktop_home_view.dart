@@ -13,10 +13,12 @@ import 'package:azyx/Models/user_media.dart';
 import 'package:azyx/Screens/Anime/Details/anime_details_screen.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/baked_blur_image.dart';
 import 'package:azyx/Screens/Anime/Watch/watch_screen.dart';
+import 'package:azyx/Screens/History/history_screen.dart' as azyx_history;
 import 'package:azyx/Screens/Home/UserLists/user_lists.dart';
 import 'package:azyx/Screens/News/calendar_news_screen.dart';
 import 'package:azyx/Screens/search/search_screen.dart';
 import 'package:azyx/Widgets/anime/anime_scrollable_list.dart';
+import 'package:azyx/Widgets/common_cards.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
 import 'package:azyx/utils/local_thumbnail_service.dart';
 import 'package:azyx/main.dart';
@@ -409,14 +411,14 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
     final isMobile = width < 950;
 
     return Obx(() {
-      final history = localHistoryController.animeWatchingHistory.toList();
+      final continueList = localHistoryController.continueItems.toList();
       final userWatching = serviceHandler.userAnimeList.currentlyWatching
           .toList();
 
-      final hasHistory = history.isNotEmpty;
+      final hasHistory = continueList.isNotEmpty;
       final hasOnline = userWatching.isNotEmpty;
 
-      final historyItem = hasHistory ? history.first : null;
+      final historyItem = hasHistory ? continueList.first : null;
       final onlineItem = !hasHistory && hasOnline ? userWatching.first : null;
 
       String title = 'No title playing';
@@ -458,34 +460,15 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
 
       final backdropUrl = banner.isNotEmpty ? banner : image;
 
-      final sideItems = <Widget>[];
-      if (hasHistory && history.length > 1) {
-        for (var i = 1; i < history.length && i < 5; i++) {
-          final it = history[i];
-          final curEp =
-              double.tryParse(
-                RegExp(
-                      r'(\d+(?:\.\d+)?)',
-                    ).firstMatch(it.progress ?? '')?.group(1) ??
-                    '1',
-              )?.toInt() ??
-              1;
-          sideItems.add(
-            _buildSideQueueItem(
-              context: context,
-              title: it.title ?? 'Unknown',
-              image: it.image ?? '',
-              nextEp: curEp + 1,
-              totalEp: it.episodeList?.length ?? 0,
-              onTap: () => _resumeOrOpen(context, it, null),
-            ),
-          );
-        }
-      } else if (!hasHistory && userWatching.length > 1) {
+      final sideContinueItems = continueList.length > 1
+          ? continueList.skip(1).take(4).toList()
+          : <LocalHistoryItem>[];
+      final sideOnlineItems = <Widget>[];
+      if (!hasHistory && userWatching.length > 1) {
         for (var i = 1; i < userWatching.length && i < 5; i++) {
           final it = userWatching[i];
           final curEp = (it.progress ?? 0) + 1;
-          sideItems.add(
+          sideOnlineItems.add(
             _buildSideQueueItem(
               context: context,
               title: it.title ?? 'Unknown',
@@ -701,8 +684,12 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                             ),
                           ),
                           onPressed: () {
-                            if (historyItem != null || onlineItem != null) {
-                              _resumeOrOpen(context, historyItem, onlineItem);
+                            if (historyItem != null) {
+                              resumeHistoryItem(context, historyItem);
+                              return;
+                            }
+                            if (onlineItem != null) {
+                              _resumeOrOpen(context, null, onlineItem);
                               return;
                             }
                             final id = int.tryParse(spotlightItem?.id ?? '');
@@ -741,8 +728,11 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
                             ),
                           ),
                           onPressed: () {
+                            if (historyItem != null) {
+                              openHistoryDetails(context, historyItem);
+                              return;
+                            }
                             final id =
-                                historyItem?.mediaId ??
                                 int.tryParse(onlineItem?.id ?? '') ??
                                 int.tryParse(spotlightItem?.id ?? '');
                             if (id != null) {
@@ -765,33 +755,75 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         ),
       );
 
+      final hasSidePanel =
+          sideContinueItems.isNotEmpty || sideOnlineItems.isNotEmpty;
+
       if (isMobile) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             heroCard,
-            if (sideItems.isNotEmpty) ...[
+            if (hasSidePanel) ...[
               const SizedBox(height: 20),
-              Text(
-                'Also watching',
-                style: TextStyle(
-                  fontFamily: 'Poppins-Bold',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+              Row(
+                children: [
+                  Text(
+                    'Continue',
+                    style: TextStyle(
+                      fontFamily: 'Poppins-Bold',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () =>
+                        Get.to(() => const azyx_history.HistoryScreen()),
+                    style: TextButton.styleFrom(
+                      foregroundColor: primary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'See all history',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               SizedBox(
-                height: 86,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: sideItems.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (_, idx) =>
-                      SizedBox(width: 260, child: sideItems[idx]),
-                ),
+                height: 94,
+                child: sideContinueItems.isNotEmpty
+                    ? ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        itemCount: sideContinueItems.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 10),
+                        itemBuilder: (_, idx) => ContinueItemCard(
+                          item: sideContinueItems[idx],
+                          width: 282,
+                        ),
+                      )
+                    : ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        itemCount: sideOnlineItems.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 10),
+                        itemBuilder: (_, idx) => SizedBox(
+                          width: 260,
+                          child: sideOnlineItems[idx],
+                        ),
+                      ),
               ),
             ],
           ],
@@ -802,47 +834,82 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: heroCard),
-          if (sideItems.isNotEmpty) ...[
+          if (hasSidePanel) ...[
             const SizedBox(width: 16),
             Container(
-              width: 310,
+              width: 320,
               height: 440,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainer.withValues(
-                  alpha: 0.65,
-                ),
-                borderRadius: BorderRadius.circular(28),
+                color: theme.colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(22),
                 border: Border.all(
                   color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.12,
+                    alpha: 0.16,
                   ),
-                  width: 0.8,
+                  width: 0.85,
                 ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
-                    child: Text(
-                      'Also watching',
-                      style: TextStyle(
-                        fontFamily: 'Poppins-Bold',
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Continue',
+                          style: TextStyle(
+                            fontFamily: 'Poppins-Bold',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () =>
+                              Get.to(() => const azyx_history.HistoryScreen()),
+                          style: TextButton.styleFrom(
+                            foregroundColor: primary,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'See all',
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Expanded(
-                    child: ListView.separated(
-                      padding: EdgeInsets.zero,
-                      physics: const BouncingScrollPhysics(),
-                      itemCount: sideItems.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, idx) => sideItems[idx],
-                    ),
+                    child: sideContinueItems.isNotEmpty
+                        ? ListView.separated(
+                            padding: EdgeInsets.zero,
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: sideContinueItems.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (_, idx) =>
+                                ContinueItemCard(item: sideContinueItems[idx]),
+                          )
+                        : ListView.separated(
+                            padding: EdgeInsets.zero,
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: sideOnlineItems.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (_, idx) => sideOnlineItems[idx],
+                          ),
                   ),
                 ],
               ),

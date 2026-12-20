@@ -7,6 +7,7 @@ final localHistoryController = Get.find<LocalHistoryController>();
 class LocalHistoryController extends GetxController {
   final RxList<LocalHistoryItem> animeWatchingHistory = RxList();
   final RxList<LocalHistoryItem> mangaReadingHistory = RxList();
+  final RxList<LocalHistoryItem> continueItems = RxList();
   @override
   void onInit() {
     super.onInit();
@@ -31,6 +32,19 @@ class LocalHistoryController extends GetxController {
     log(
       'History loaded — anime: ${animeWatchingHistory.length}, manga: ${mangaReadingHistory.length}',
     );
+    _syncContinueItems();
+  }
+
+  void _syncContinueItems() {
+    final merged = <LocalHistoryItem>[
+      ...animeWatchingHistory,
+      ...mangaReadingHistory,
+    ]..sort(
+        (a, b) => (b.lastWatched ?? DateTime(0)).compareTo(
+          a.lastWatched ?? DateTime(0),
+        ),
+      );
+    continueItems.assignAll(merged);
   }
   int _generateStableId(String title, HistoryMediaType type) {
     final key = '${type.name}_$title';
@@ -73,6 +87,7 @@ class LocalHistoryController extends GetxController {
       animeWatchingHistory.removeAt(index);
     }
     animeWatchingHistory.insert(0, data);
+    _syncContinueItems();
     log('Added to anime history: ${data.title}');
   }
   void removeFromWatchingHistory(int mediaId) {
@@ -85,6 +100,7 @@ class LocalHistoryController extends GetxController {
       if (item != null) isar.localHistoryItems.deleteSync(item.id);
     });
     animeWatchingHistory.removeWhere((h) => h.mediaId == mediaId);
+    _syncContinueItems();
   }
   void addToReadingHistory(LocalHistoryItem data) {
     data.mediaType = HistoryMediaType.manga;
@@ -119,6 +135,7 @@ class LocalHistoryController extends GetxController {
       mangaReadingHistory.removeAt(index);
     }
     mangaReadingHistory.insert(0, data);
+    _syncContinueItems();
     log('Added to manga history: ${data.title}');
   }
   void removeFromReadingHistory(int mediaId) {
@@ -131,6 +148,7 @@ class LocalHistoryController extends GetxController {
       if (item != null) isar.localHistoryItems.deleteSync(item.id);
     });
     mangaReadingHistory.removeWhere((h) => h.mediaId == mediaId);
+    _syncContinueItems();
   }
   void clearAnimeHistory() {
     isar.writeTxnSync(() {
@@ -138,6 +156,7 @@ class LocalHistoryController extends GetxController {
       isar.localHistoryItems.deleteAllSync(ids);
     });
     animeWatchingHistory.clear();
+    _syncContinueItems();
   }
   void clearMangaHistory() {
     isar.writeTxnSync(() {
@@ -145,6 +164,32 @@ class LocalHistoryController extends GetxController {
       isar.localHistoryItems.deleteAllSync(ids);
     });
     mangaReadingHistory.clear();
+    _syncContinueItems();
+  }
+
+  void restoreItem(LocalHistoryItem item) {
+    isar.writeTxnSync(() {
+      item.id = Isar.autoIncrement;
+      isar.localHistoryItems.putSync(item);
+    });
+    if (item.mediaType == HistoryMediaType.anime) {
+      animeWatchingHistory.removeWhere((h) => h.mediaId == item.mediaId);
+      animeWatchingHistory.add(item);
+      animeWatchingHistory.sort(
+        (a, b) => (b.lastWatched ?? DateTime(0)).compareTo(
+          a.lastWatched ?? DateTime(0),
+        ),
+      );
+    } else {
+      mangaReadingHistory.removeWhere((h) => h.mediaId == item.mediaId);
+      mangaReadingHistory.add(item);
+      mangaReadingHistory.sort(
+        (a, b) => (b.lastWatched ?? DateTime(0)).compareTo(
+          a.lastWatched ?? DateTime(0),
+        ),
+      );
+    }
+    _syncContinueItems();
   }
   bool _isPlaceholderTitle(String? value) {
     if (value == null || value.trim().isEmpty) return true;
@@ -200,6 +245,7 @@ class LocalHistoryController extends GetxController {
         }
       }
       animeWatchingHistory.refresh();
+      _syncContinueItems();
     }
   }
 

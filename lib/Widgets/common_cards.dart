@@ -4,6 +4,8 @@ import 'package:azyx/Controllers/local_history_controller.dart';
 import 'package:azyx/Controllers/services/service_handler.dart';
 import 'package:azyx/Controllers/source/source_controller.dart';
 import 'package:azyx/Controllers/ui_setting_controller.dart';
+import 'package:azyx/Database/isar_models/episode_class.dart';
+import 'package:azyx/Database/isar_models/local_history_item.dart';
 import 'package:azyx/Models/anilist_user_data.dart';
 import 'package:azyx/Models/anime_all_data.dart';
 import 'package:azyx/Models/carousale_data.dart';
@@ -17,7 +19,9 @@ import 'package:azyx/Screens/Manga/Details/manga_details_screen.dart';
 import 'package:azyx/Screens/Manga/Read/view/read.dart';
 import 'package:azyx/Widgets/Animation/animation.dart';
 import 'package:azyx/Widgets/Animation/scale_animation.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_bottom_sheet.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_container.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
 import 'package:azyx/Widgets/AzyXWidgets/m3e_progress_indicator.dart';
 import 'package:azyx/Widgets/common/gradient_title.dart';
@@ -1373,6 +1377,403 @@ class _ContinueMediaCardState extends State<_ContinueMediaCard> {
                     ),
                   ),
                 ),
+              ],
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+double historyProgressRatio(LocalHistoryItem item) {
+  final cur = item.currentTimeSeconds ?? 0;
+  final tot = item.totalDurationSeconds ?? 0;
+  if (tot <= 0) return 0.0;
+  return (cur / tot).clamp(0.0, 1.0);
+}
+
+Episode? _resolveNextEpisode(LocalHistoryItem item) {
+  if (item.mediaType != HistoryMediaType.anime) return null;
+  if (historyProgressRatio(item) < 0.9) return null;
+  final list = item.episodeList;
+  if (list == null || list.isEmpty) return null;
+  final curNum = RegExp(r'(\d+(?:\.\d+)?)')
+      .firstMatch(item.progress ?? '')
+      ?.group(1);
+  if (curNum == null) return null;
+  final idx = list.indexWhere((e) => e.number == curNum);
+  if (idx != -1 && idx + 1 < list.length) {
+    return list[idx + 1];
+  }
+  return null;
+}
+
+void resumeHistoryItem(BuildContext context, LocalHistoryItem item) {
+  if (item.mediaType == HistoryMediaType.anime) {
+    final nextEp = _resolveNextEpisode(item);
+    if (nextEp != null && (nextEp.url ?? '').isNotEmpty) {
+      Get.to(
+        () => WatchScreen(
+          playerData: AnimeAllData(
+            id: item.mediaId?.toString() ?? '',
+            image: item.image ?? '',
+            title: item.title ?? 'Unknown',
+            url: nextEp.url!,
+            number: nextEp.number,
+            episodeTitle: nextEp.title ?? item.title,
+            source: item.sourceName,
+            episodeList: item.episodeList,
+            episodeUrls: const [],
+            startFromSeconds: 0,
+          ),
+        ),
+      );
+      return;
+    }
+    if ((item.link ?? '').isNotEmpty) {
+      final decodedList = item.episodeUrlsJson != null
+          ? jsonDecode(item.episodeUrlsJson!) as List
+          : [];
+      final List<Video> episodeUrls = decodedList
+          .map((e) => Video.fromJson(e as Map<String, dynamic>))
+          .toList();
+      Get.to(
+        () => WatchScreen(
+          playerData: AnimeAllData(
+            id: item.mediaId?.toString() ?? '',
+            image: item.image ?? '',
+            title: item.title ?? 'Unknown',
+            url: item.link ?? '',
+            number:
+                RegExp(r'(\d+(?:\.\d+)?)')
+                    .firstMatch(item.progress ?? '')
+                    ?.group(1) ??
+                '1',
+            episodeTitle: item.title,
+            source: item.sourceName,
+            episodeList: item.episodeList,
+            episodeUrls: episodeUrls,
+            startFromSeconds: item.currentTimeSeconds,
+          ),
+        ),
+      );
+      return;
+    }
+    openHistoryDetails(context, item);
+    return;
+  }
+
+  final sourceIndex = sourceController.installedMangaExtensions.indexWhere(
+    (e) => e.name == item.sourceName,
+  );
+  if (sourceIndex != -1 || item.mangaSourceJson != null) {
+    final Source source = sourceIndex != -1
+        ? sourceController.installedMangaExtensions[sourceIndex]
+        : Source.fromJson(jsonDecode(item.mangaSourceJson!));
+    Get.to(
+      () => ReadPage(
+        source: source,
+        link: item.link ?? '',
+        chapterList: item.chapterList ?? [],
+        mangaTitle: item.title ?? 'Unknown',
+        mangaImage: item.image ?? '',
+        mediaId: item.mediaId?.toString(),
+        syncId: item.mediaId?.toString(),
+        initialPage: item.currentPage,
+      ),
+    );
+    return;
+  }
+  openHistoryDetails(context, item);
+}
+
+void openHistoryDetails(BuildContext context, LocalHistoryItem item) {
+  if (item.mediaId == null) return;
+  final preview = CarousaleData(
+    id: item.mediaId.toString(),
+    title: item.title ?? '',
+    image: item.image ?? '',
+  );
+  if (item.mediaType == HistoryMediaType.anime) {
+    Navigator.of(context).push(
+      AnimeDetailsScreen.route(
+        id: item.mediaId,
+        tagg: 'continue_anime_${item.mediaId}',
+        smallMedia: preview,
+      ),
+    );
+  } else {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MangaDetailsScreen(
+          tagg: 'continue_manga_${item.mediaId}',
+          smallMedia: preview,
+        ),
+      ),
+    );
+  }
+}
+
+void removeHistoryItemWithUndo(LocalHistoryItem item) {
+  final snapshot = LocalHistoryItem()
+    ..mediaId = item.mediaId
+    ..title = item.title
+    ..image = item.image
+    ..link = item.link
+    ..sourceName = item.sourceName
+    ..sourceId = item.sourceId
+    ..progress = item.progress
+    ..currentTimeSeconds = item.currentTimeSeconds
+    ..totalDurationSeconds = item.totalDurationSeconds
+    ..currentPage = item.currentPage
+    ..lastWatched = item.lastWatched
+    ..mediaType = item.mediaType
+    ..episodeList = item.episodeList
+    ..episodeUrlsJson = item.episodeUrlsJson
+    ..chapterList = item.chapterList
+    ..mangaSourceJson = item.mangaSourceJson;
+
+  if (item.mediaId != null) {
+    if (item.mediaType == HistoryMediaType.anime) {
+      localHistoryController.removeFromWatchingHistory(item.mediaId!);
+    } else {
+      localHistoryController.removeFromReadingHistory(item.mediaId!);
+    }
+  }
+  azyxSnackBar(
+    'Removed "${item.title ?? 'Item'}"',
+    duration: const Duration(seconds: 4),
+    actionLabel: 'Undo',
+    onAction: () => localHistoryController.restoreItem(snapshot),
+  );
+}
+
+class ContinueItemCard extends StatefulWidget {
+  final LocalHistoryItem item;
+  final double? width;
+  final Widget? trailing;
+
+  const ContinueItemCard({
+    super.key,
+    required this.item,
+    this.width,
+    this.trailing,
+  });
+
+  @override
+  State<ContinueItemCard> createState() => _ContinueItemCardState();
+}
+
+class _ContinueItemCardState extends State<ContinueItemCard> {
+  bool _hovered = false;
+
+  String _buildSubtitle() {
+    final item = widget.item;
+    if (item.mediaType == HistoryMediaType.anime) {
+      final nextEp = _resolveNextEpisode(item);
+      if (nextEp != null) {
+        return 'Anime · Next: Episode ${nextEp.number}';
+      }
+      final cur = item.currentTimeSeconds ?? 0;
+      final tot = item.totalDurationSeconds ?? 0;
+      final prog = item.progress ?? 'EP 1';
+      if (tot > 0 && cur > 0 && tot > cur) {
+        final remMin = ((tot - cur) / 60).ceil();
+        return 'Anime · $prog · ${remMin}m left';
+      }
+      return 'Anime · $prog';
+    }
+
+    final prog = item.progress ?? 'Chapter 1';
+    final page = item.currentPage;
+    if (page != null) {
+      return 'Manga · $prog · Page ${page + 1}';
+    }
+    return 'Manga · $prog';
+  }
+
+  void _showActionsSheet() {
+    final item = widget.item;
+    final cs = Theme.of(context).colorScheme;
+    AzyxBottomSheet.show(
+      context,
+      title: item.title ?? 'Unknown',
+      subtitle: _buildSubtitle(),
+      icon: item.mediaType == HistoryMediaType.anime
+          ? Icons.movie_outlined
+          : Icons.menu_book_outlined,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            leading: Icon(Icons.play_arrow_rounded, color: cs.primary),
+            title: const Text('Resume'),
+            onTap: () {
+              Navigator.of(context).pop();
+              resumeHistoryItem(context, item);
+            },
+          ),
+          if (item.mediaId != null)
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              leading: Icon(Icons.info_outline_rounded, color: cs.onSurface),
+              title: const Text('Details'),
+              onTap: () {
+                Navigator.of(context).pop();
+                openHistoryDetails(context, item);
+              },
+            ),
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            leading: Icon(Icons.delete_outline_rounded, color: cs.error),
+            title: Text('Remove', style: TextStyle(color: cs.error)),
+            onTap: () {
+              Navigator.of(context).pop();
+              removeHistoryItemWithUndo(item);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final item = widget.item;
+    final ratio = historyProgressRatio(item);
+    final isAnime = item.mediaType == HistoryMediaType.anime;
+
+    return Obx(() {
+      final rMult = uiSettingController.radiusMultiplier;
+      final cardRadius = (18.0 * rMult).clamp(6.0, 32.0);
+      final thumbRadius = (14.0 * rMult).clamp(4.0, 26.0);
+
+      return MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: InkWell(
+          onTap: () => resumeHistoryItem(context, item),
+          onLongPress: _showActionsSheet,
+          borderRadius: BorderRadius.circular(cardRadius),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: widget.width,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(cardRadius),
+              border: Border.all(
+                color: _hovered
+                    ? cs.primary.withValues(alpha: 0.45)
+                    : cs.outlineVariant.withValues(alpha: 0.16),
+                width: _hovered ? 1.1 : 0.85,
+              ),
+            ),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(thumbRadius),
+                  child: SizedBox(
+                    width: 52,
+                    height: 72,
+                    child: (item.image != null && item.image!.isNotEmpty)
+                        ? CachedNetworkImage(
+                            imageUrl: item.image!,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) =>
+                                const ShimmerEffect(height: 72, width: 52),
+                            errorWidget: (_, __, ___) => Container(
+                              color: cs.surfaceContainerHigh,
+                              child: Icon(
+                                isAnime
+                                    ? Icons.movie_outlined
+                                    : Icons.menu_book_outlined,
+                                color: cs.onSurfaceVariant,
+                                size: 20,
+                              ),
+                            ),
+                          )
+                        : LocalThumbnailService.isLocalVideoPath(item.link)
+                        ? LocalVideoThumbnail(
+                            videoPath: item.link!,
+                            width: 52,
+                            height: 72,
+                          )
+                        : Container(
+                            color: cs.surfaceContainerHigh,
+                            child: Icon(
+                              isAnime
+                                  ? Icons.movie_outlined
+                                  : Icons.menu_book_outlined,
+                              color: cs.onSurfaceVariant,
+                              size: 20,
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        item.title ?? 'Unknown',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _buildSubtitle(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      if (ratio > 0) ...[
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: SizedBox(
+                            height: 4,
+                            child: LinearProgressIndicator(
+                              value: ratio,
+                              backgroundColor: cs.onSurface.withValues(
+                                alpha: 0.12,
+                              ),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                cs.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (widget.trailing != null) ...[
+                  const SizedBox(width: 10),
+                  widget.trailing!,
+                ],
               ],
             ),
           ),

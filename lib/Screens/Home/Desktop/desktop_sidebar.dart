@@ -7,8 +7,10 @@ import 'package:azyx/Models/anime_all_data.dart';
 import 'package:azyx/Models/user_media.dart';
 import 'package:azyx/Screens/Anime/Details/anime_details_screen.dart';
 import 'package:azyx/Screens/Anime/Watch/watch_screen.dart';
+import 'package:azyx/Screens/History/history_screen.dart' as azyx_history;
 import 'package:azyx/Screens/Settings/setting_screen.dart';
 import 'package:azyx/Screens/search/search_screen.dart';
+import 'package:azyx/Widgets/common_cards.dart';
 import 'package:azyx/Widgets/header.dart';
 import 'package:azyx/utils/local_thumbnail_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -100,45 +102,8 @@ class DesktopSidebar extends StatelessWidget {
     UserMedia? onlineItem,
   ) {
     if (historyItem != null) {
-      if (historyItem.episodeUrlsJson != null &&
-          historyItem.episodeUrlsJson!.isNotEmpty) {
-        try {
-          final decodedList = jsonDecode(historyItem.episodeUrlsJson!) as List;
-          final List<Video> episodeUrls = decodedList
-              .map((e) => Video.fromJson(e as Map<String, dynamic>))
-              .toList();
-          Get.to(
-            () => WatchScreen(
-              playerData: AnimeAllData(
-                id: historyItem.mediaId?.toString() ?? '',
-                image: historyItem.image ?? '',
-                title: historyItem.title ?? 'Unknown',
-                url: historyItem.link ?? '',
-                number:
-                    RegExp(r'(\d+(?:\.\d+)?)')
-                        .firstMatch(historyItem.progress ?? '')
-                        ?.group(1) ??
-                    '1',
-                episodeTitle: historyItem.title,
-                source: historyItem.sourceName,
-                episodeList: historyItem.episodeList,
-                episodeUrls: episodeUrls,
-                startFromSeconds: historyItem.currentTimeSeconds,
-              ),
-            ),
-          );
-          return;
-        } catch (_) {}
-      }
-      if (historyItem.mediaId != null) {
-        Navigator.of(context).push(
-          AnimeDetailsScreen.route(
-            id: historyItem.mediaId,
-            tagg: 'nav_continue_${historyItem.mediaId}',
-          ),
-        );
-        return;
-      }
+      resumeHistoryItem(context, historyItem);
+      return;
     }
 
     if (onlineItem != null && onlineItem.id != null) {
@@ -215,6 +180,21 @@ class DesktopSidebar extends StatelessWidget {
                                 onDestinationSelected(destination.index),
                           ),
                         ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: _SidebarNavItem(
+                          destination: const SidebarDestination(
+                            index: -1,
+                            label: 'History',
+                            icon: Icons.history_rounded,
+                            activeIcon: Icons.history_rounded,
+                          ),
+                          selected: false,
+                          isExpanded: isExpanded,
+                          onTap: () =>
+                              Get.to(() => const azyx_history.HistoryScreen()),
+                        ),
+                      ),
                       if (isExpanded) ...[
                         const SizedBox(height: 14),
                         Padding(
@@ -284,7 +264,7 @@ class DesktopSidebar extends StatelessWidget {
                   ),
                 ),
                 Obx(() {
-                  final history = localHistoryController.animeWatchingHistory;
+                  final history = localHistoryController.continueItems;
                   final userWatching =
                       serviceHandler.userAnimeList.currentlyWatching;
                   if (history.isEmpty && userWatching.isEmpty) {

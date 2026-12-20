@@ -1083,7 +1083,7 @@ class AnilistService extends GetxController
                         varient: CarousaleVarient.userList,
                         isManga: false,
                         animeList: userAnimeList.currentlyWatching,
-                        title: "Currently Watching",
+                        title: "Your list",
                       ),
                     ),
                   Padding(
@@ -1235,7 +1235,7 @@ class AnilistService extends GetxController
                     varient: CarousaleVarient.userList,
                     isManga: true,
                     animeList: userMangaList.currentlyReading,
-                    title: "Currently Reading",
+                    title: "Your list",
                   ),
                   const SizedBox(height: 10),
                 ],

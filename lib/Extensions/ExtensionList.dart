@@ -152,10 +152,7 @@ class _ExtensionScreenState extends State<Extension> {
           _buildSearchBar(cs),
           _buildSourceTypeChips(cs),
           Expanded(
-            child: Scrollbar(
-              interactive: true,
-              controller: _scrollController,
-              child: Obx(() {
+            child: Obx(() {
                 final slivers = <Widget>[
                   const SliverToBoxAdapter(child: SizedBox(height: 6)),
                 ];
@@ -235,7 +232,6 @@ class _ExtensionScreenState extends State<Extension> {
                   slivers: slivers,
                 );
               }),
-            ),
           ),
         ],
       ),

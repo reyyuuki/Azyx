@@ -196,23 +196,17 @@ class _CustomDropdownState<T> extends State<CustomDropdown<T>>
                                     );
                                   }).toList(),
                                 )
-                              : RawScrollbar(
+                              : ListView.builder(
                                   controller: _scrollController,
-                                  thumbVisibility: true,
-                                  thickness: 4,
-                                  radius: const Radius.circular(2),
-                                  thumbColor: theme.outline.withOpacity(0.3),
-                                  child: ListView.builder(
-                                    controller: _scrollController,
-                                    padding:
-                                        const EdgeInsets.symmetric(vertical: 8),
-                                    physics: const ClampingScrollPhysics(),
-                                    itemCount: widget.items.length,
-                                    itemBuilder: (context, index) {
-                                      final item = widget.items[index];
-                                      final isSelected =
-                                          widget.selectedValue == item;
-                                      return GestureDetector(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 8),
+                                  physics: const ClampingScrollPhysics(),
+                                  itemCount: widget.items.length,
+                                  itemBuilder: (context, index) {
+                                    final item = widget.items[index];
+                                    final isSelected =
+                                        widget.selectedValue == item;
+                                    return GestureDetector(
                                         behavior: HitTestBehavior.opaque,
                                         onTap: () {
                                           widget.onChanged(item);
@@ -252,7 +246,6 @@ class _CustomDropdownState<T> extends State<CustomDropdown<T>>
                                       );
                                     },
                                   ),
-                                ),
                         ),
                       ),
                     ),
