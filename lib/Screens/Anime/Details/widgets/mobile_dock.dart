@@ -39,10 +39,22 @@ class MobileDock extends StatelessWidget {
           bottomInset > 0 ? bottomInset : 12.0,
         ),
         padding: const EdgeInsets.all(10.0),
-        decoration: AzTokens.frostedDecoration(
-          context,
-          radius: AzTokens.radiusDock,
-          darker: true,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(AzTokens.radiusDock),
+          border: Border.all(
+            color: Theme.of(
+              context,
+            ).colorScheme.outlineVariant.withValues(alpha: 0.28),
+            width: 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.45),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -55,7 +67,7 @@ class MobileDock extends StatelessWidget {
               ),
             ),
             if (onListTap != null) ...[
-              const SizedBox(width: 10.0),
+              const SizedBox(width: 6.0),
               AzButton.square(
                 icon: const Icon(Icons.playlist_add_rounded),
                 isOn: isListOn,
@@ -63,7 +75,7 @@ class MobileDock extends StatelessWidget {
                 semanticsLabel: 'Add to list',
               ),
             ],
-            const SizedBox(width: 10.0),
+            const SizedBox(width: 6.0),
             AzButton.square(
               icon: Icon(
                 isFavourite
@@ -76,7 +88,7 @@ class MobileDock extends StatelessWidget {
               semanticsLabel: 'Favourite',
             ),
             if (onLibraryTap != null) ...[
-              const SizedBox(width: 10.0),
+              const SizedBox(width: 6.0),
               AzButton.square(
                 icon: Icon(
                   isInLibrary
