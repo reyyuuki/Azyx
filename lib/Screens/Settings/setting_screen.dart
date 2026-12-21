@@ -9,6 +9,7 @@ import 'package:azyx/Screens/Settings/Pages/episode_metadata_settings.dart';
 import 'package:azyx/Screens/Settings/Pages/subtitle_settings.dart';
 import 'package:azyx/Screens/Settings/Pages/theme_setting.dart';
 import 'package:azyx/Screens/Settings/Pages/ui_settings.dart';
+import 'package:azyx/Screens/Settings/sub_settings/settings_carousel_style.dart';
 import 'package:azyx/Screens/Settings/sub_settings/settings_discord.dart';
 import 'package:azyx/Screens/Settings/sub_settings/settings_logs.dart';
 import 'package:azyx/Extensions/plugin_manager.dart';
@@ -320,6 +321,125 @@ class _SettingScreenState extends State<SettingScreen> {
     ];
   }
 
+  void _pushSettingsPage(BuildContext ctx, Widget page) {
+    Navigator.push(
+      ctx,
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 300),
+        transitionsBuilder: (ctx, animation, _, child) {
+          return SlideTransition(
+            position: animation.drive(
+              Tween(
+                begin: const Offset(1, 0),
+                end: Offset.zero,
+              ).chain(CurveTween(curve: Curves.easeOutCubic)),
+            ),
+            child: child,
+          );
+        },
+        pageBuilder: (_, __, ___) => page,
+      ),
+    );
+  }
+
+  List<SettingItemData> _getSubSettings(BuildContext context) {
+    final isMobileWidth = MediaQuery.sizeOf(context).width < 950;
+    return [
+      SettingItemData(
+        section: "THEME",
+        title: "Dark Mode & Light Mode",
+        subtitle: "Theme  ›  Switch between dark, light, and system mode",
+        icon: Icons.dark_mode_rounded,
+        iconColor: (theme) => theme.colorScheme.primary,
+        onTap: (ctx) => _pushSettingsPage(ctx, const ThemeSetting()),
+      ),
+      SettingItemData(
+        section: "THEME",
+        title: "Material You & Seed Color",
+        subtitle:
+            "Theme  ›  Dynamic palette, custom hex color, and dark surface style",
+        icon: Broken.color_swatch,
+        iconColor: (theme) => theme.colorScheme.primary,
+        onTap: (ctx) => _pushSettingsPage(ctx, const ThemeSetting()),
+      ),
+      SettingItemData(
+        section: "UI CUSTOMIZATION",
+        title: "Gradient Effect",
+        subtitle:
+            "UI Customization  ›  Enable gradient background across application",
+        icon: Icons.gradient_rounded,
+        iconColor: (theme) => theme.colorScheme.secondary,
+        onTap: (ctx) => _pushSettingsPage(ctx, const UiSettings()),
+      ),
+      SettingItemData(
+        section: "UI CUSTOMIZATION",
+        title: "Glow, Blur, Radius & Shadow Multipliers",
+        subtitle:
+            "UI Customization  ›  Adjust visual effects and corner roundness",
+        icon: Icons.tune_rounded,
+        iconColor: (theme) => theme.colorScheme.secondary,
+        onTap: (ctx) => _pushSettingsPage(ctx, const UiSettings()),
+      ),
+      if (isMobileWidth)
+        SettingItemData(
+          section: "UI CUSTOMIZATION",
+          title: "Spotlight Carousel Design",
+          subtitle:
+              "UI Customization  ›  Floating Card or Classic Poster preview",
+          icon: Icons.view_carousel_rounded,
+          iconColor: (theme) => theme.colorScheme.primary,
+          onTap: (ctx) =>
+              _pushSettingsPage(ctx, const CarouselStyleSettings()),
+        ),
+      SettingItemData(
+        section: "SUBTITLE STYLING",
+        title: "Subtitle Font, Color & Outline",
+        subtitle:
+            "Subtitle Styling  ›  Font size, background opacity, outline, bottom margin",
+        icon: Icons.subtitles_rounded,
+        iconColor: (theme) => theme.colorScheme.tertiary,
+        onTap: (ctx) => _pushSettingsPage(ctx, const SubtitleSettingsPage()),
+      ),
+      SettingItemData(
+        section: "EPISODE METADATA",
+        title: "Episode Metadata Provider",
+        subtitle:
+            "Episode Metadata  ›  AniZip, Kitsu, Jikan thumbnails & titles",
+        icon: Icons.movie_filter_rounded,
+        iconColor: (theme) => theme.colorScheme.primary,
+        onTap: (ctx) =>
+            _pushSettingsPage(ctx, const EpisodeMetadataSettings()),
+      ),
+      SettingItemData(
+        section: "DISCORD RICH PRESENCE",
+        title: "Discord Status & Formats",
+        subtitle:
+            "Discord Rich Presence  ›  Connect token, NSFW filter, timestamps, activity text",
+        icon: Icons.discord_rounded,
+        iconColor: (theme) => theme.colorScheme.primary,
+        onTap: (ctx) => _pushSettingsPage(ctx, const SettingsDiscord()),
+      ),
+      SettingItemData(
+        section: "BACKUP & RESTORE",
+        title: "GitHub Gist Sync & Local Backup",
+        subtitle:
+            "Backup & Restore  ›  Auto sync, export, import library and history",
+        icon: Icons.cloud_sync_rounded,
+        iconColor: (theme) => theme.colorScheme.secondary,
+        onTap: (ctx) => _pushSettingsPage(ctx, const BackupSetting()),
+      ),
+      SettingItemData(
+        section: "APPLICATION LOGS",
+        title: "Share, Export or Clear Logs",
+        subtitle:
+            "Application Logs  ›  Debug log capture and crash diagnostics",
+        icon: Icons.article_rounded,
+        iconColor: (theme) => theme.colorScheme.tertiary,
+        onTap: (ctx) => _pushSettingsPage(ctx, const SettingsLogs()),
+      ),
+    ];
+  }
+
   Widget _buildIOSHeader(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
@@ -535,9 +655,13 @@ class _SettingScreenState extends State<SettingScreen> {
     final colors = theme.colorScheme;
     final allSettings = _getAllSettings(context);
 
+    final searchPool = _searchQuery.isEmpty
+        ? allSettings
+        : [...allSettings, ..._getSubSettings(context)];
+
     final filteredSettings = _searchQuery.isEmpty
         ? allSettings
-        : allSettings.where((item) {
+        : searchPool.where((item) {
             final titleMatch = item.title.toLowerCase().contains(_searchQuery);
             final subtitleMatch = item.subtitle.toLowerCase().contains(
               _searchQuery,
