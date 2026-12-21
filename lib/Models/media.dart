@@ -42,6 +42,7 @@ class Media {
       status: data['status'] ?? "",
       type: data['type'],
       episodes: data['episodes'] ?? data['chapters'],
+      genres: (data['genres'] as List?)?.map((e) => e.toString()).toList(),
       rating: data['averageScore'] != null
           ? (data['averageScore'] / 10).toStringAsFixed(1)
           : "5.0",

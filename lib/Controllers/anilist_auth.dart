@@ -617,7 +617,7 @@ class AnilistService extends GetxController
   static const String _combinedHomeQuery = r'''
   query {
     animeTrending: Page {
-      media(type: ANIME, sort: TRENDING_DESC) {
+      media(type: ANIME, sort: TRENDING_DESC, isAdult: false, genre_not_in: ["Hentai", "Ecchi"]) {
         id
         title {
           english
@@ -631,6 +631,9 @@ class AnilistService extends GetxController
         }
         averageScore
         status
+        type
+        episodes
+        genres
       }
     }
     animePopular: Page {
@@ -681,7 +684,7 @@ class AnilistService extends GetxController
       }
     }
     mangaTrending: Page {
-      media(type: MANGA, sort: TRENDING_DESC) {
+      media(type: MANGA, sort: TRENDING_DESC, isAdult: false, genre_not_in: ["Hentai", "Ecchi"]) {
         id
         title {
           english
@@ -696,6 +699,7 @@ class AnilistService extends GetxController
         status
         type
         chapters
+        genres
       }
     }
     mangaPopular: Page {
