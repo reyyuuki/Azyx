@@ -1,5 +1,6 @@
 import 'package:azyx/Controllers/settings_controller.dart';
 import 'package:azyx/Controllers/ui_setting_controller.dart';
+import 'package:azyx/Screens/Settings/sub_settings/settings_carousel_style.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
 import 'package:azyx/Widgets/common/slider_bar.dart';
@@ -102,6 +103,80 @@ class UiSettings extends StatelessWidget {
                 ),
               ],
             ),
+            if (MediaQuery.sizeOf(context).width < 950) ...[
+              _buildSectionHeader(context, "MOBILE"),
+              _buildGroupedCard(
+                context,
+                children: [
+                  InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const CarouselStyleSettings(),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary.withValues(
+                                alpha: 0.12,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.view_carousel_rounded,
+                              color: theme.colorScheme.primary,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const AzyXText(
+                                  text: "Spotlight Carousel Design",
+                                  fontSize: 15,
+                                  fontVariant: FontVariant.bold,
+                                ),
+                                const SizedBox(height: 2),
+                                Obx(
+                                  () => AzyXText(
+                                    text:
+                                        uiSettingController
+                                                .mobileCarouselStyle ==
+                                            'card'
+                                        ? "Floating Card"
+                                        : "Classic Poster (Default)",
+                                    fontSize: 12,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

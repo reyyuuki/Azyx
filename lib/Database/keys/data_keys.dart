@@ -33,6 +33,7 @@ enum UiKeys {
   blurMultiplier,
   radiusMultiplier,
   spreadMultiplier,
+  mobileCarouselStyle,
 }
 enum PluginKeys {
   runtimeHostInstalledVersion,

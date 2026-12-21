@@ -1,11 +1,14 @@
 import 'dart:math' as math;
+import 'package:azyx/Controllers/ui_setting_controller.dart';
 import 'package:azyx/Models/carousale_data.dart';
 import 'package:azyx/Models/media.dart';
 import 'package:azyx/Screens/Anime/Details/anime_details_screen.dart';
 import 'package:azyx/Screens/Manga/Details/manga_details_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 import 'package:loading_indicator_m3e/loading_indicator_m3e.dart';
 
 class MainCarousale extends StatefulWidget {
@@ -20,35 +23,52 @@ class MainCarousale extends StatefulWidget {
 class _MainCarousaleState extends State<MainCarousale>
     with SingleTickerProviderStateMixin {
   late PageController _mobileController;
+  late PageController _classicMobileController;
   late PageController _desktopController;
   late AnimationController _progressController;
   int _currentIndex = 0;
+  int _classicIndex = 0;
   double _pageDelta = 0;
   bool _isPaused = false;
+
+  static const Set<String> _blockedSpotlightGenres = {
+    'hentai',
+    'ecchi',
+    'erotica',
+  };
+
+  List<Media> get _safeData {
+    final filtered = widget.data.where((m) {
+      final genres = m.genres;
+      if (genres == null || genres.isEmpty) return true;
+      return !genres.any(
+        (g) => _blockedSpotlightGenres.contains(g.trim().toLowerCase()),
+      );
+    }).toList();
+    return filtered.isEmpty ? widget.data : filtered;
+  }
 
   @override
   void initState() {
     super.initState();
-    final initialPage = 0;
-    _currentIndex = initialPage;
-    _pageDelta = initialPage.toDouble();
-    _mobileController = PageController(
-      viewportFraction: 0.54,
-      initialPage: initialPage,
+    _currentIndex = 0;
+    final items = _safeData;
+    _classicIndex = items.length >= 3 ? 1 : 0;
+    _pageDelta = _classicIndex.toDouble();
+    _mobileController = PageController(viewportFraction: 0.9, initialPage: 0);
+    _classicMobileController = PageController(
+      viewportFraction: 0.44,
+      initialPage: _classicIndex,
     );
-    _desktopController = PageController(
-      viewportFraction: 1.0,
-      initialPage: initialPage,
-    );
-    _mobileController.addListener(_onMobileScroll);
-    _progressController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 6),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && !_isPaused && mounted) {
-          _goToSlide((_currentIndex + 1) % widget.data.length);
-        }
-      });
+    _classicMobileController.addListener(_onClassicMobileScroll);
+    _desktopController = PageController(viewportFraction: 1.0, initialPage: 0);
+    _progressController =
+        AnimationController(vsync: this, duration: const Duration(seconds: 6))
+          ..addStatusListener((status) {
+            if (status == AnimationStatus.completed && !_isPaused && mounted) {
+              _goToSlide((_currentIndex + 1) % widget.data.length);
+            }
+          });
     if (widget.data.length > 1) {
       _progressController.forward(from: 0);
     }
@@ -60,6 +80,15 @@ class _MainCarousaleState extends State<MainCarousale>
     if (widget.data.length != oldWidget.data.length) {
       if (_currentIndex >= widget.data.length) {
         _currentIndex = 0;
+      }
+      if (oldWidget.data.isEmpty && widget.data.length >= 3) {
+        _classicIndex = 1;
+        _pageDelta = 1.0;
+        if (_classicMobileController.hasClients) {
+          _classicMobileController.jumpToPage(1);
+        }
+      } else if (_classicIndex >= widget.data.length) {
+        _classicIndex = 0;
         _pageDelta = 0;
       }
       if (widget.data.length > 1 && !_isPaused) {
@@ -70,19 +99,32 @@ class _MainCarousaleState extends State<MainCarousale>
     }
   }
 
-  void _onMobileScroll() {
-    if (!_mobileController.hasClients) return;
-    final page = _mobileController.page ?? 0;
-    if ((page - _pageDelta).abs() > 0.001) {
+  void _onClassicMobileScroll() {
+    if (!_classicMobileController.hasClients || !mounted) return;
+    final page = _classicMobileController.page ?? 0;
+    if ((page - _pageDelta).abs() <= 0.001) return;
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.persistentCallbacks ||
+        phase == SchedulerPhase.midFrameMicrotasks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _classicMobileController.hasClients) {
+          setState(() => _pageDelta = _classicMobileController.page ?? page);
+        }
+      });
+    } else {
       setState(() => _pageDelta = page);
     }
   }
 
   void _goToSlide(int index) {
     if (widget.data.isEmpty) return;
-    final target = ((index % widget.data.length) + widget.data.length) %
+    final target =
+        ((index % widget.data.length) + widget.data.length) %
         widget.data.length;
-    setState(() => _currentIndex = target);
+    setState(() {
+      _currentIndex = target;
+      _classicIndex = target;
+    });
     if (_desktopController.hasClients) {
       _desktopController.animateToPage(
         target,
@@ -92,6 +134,13 @@ class _MainCarousaleState extends State<MainCarousale>
     }
     if (_mobileController.hasClients) {
       _mobileController.animateToPage(
+        target,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    if (_classicMobileController.hasClients) {
+      _classicMobileController.animateToPage(
         target,
         duration: const Duration(milliseconds: 500),
         curve: Curves.easeOutCubic,
@@ -116,8 +165,9 @@ class _MainCarousaleState extends State<MainCarousale>
   @override
   void dispose() {
     _progressController.dispose();
-    _mobileController.removeListener(_onMobileScroll);
     _mobileController.dispose();
+    _classicMobileController.removeListener(_onClassicMobileScroll);
+    _classicMobileController.dispose();
     _desktopController.dispose();
     super.dispose();
   }
@@ -585,47 +635,82 @@ class _MainCarousaleState extends State<MainCarousale>
   }
 
   Widget _buildMobile(BuildContext context, ColorScheme cs) {
-    final count = widget.data.length;
-    final active = widget.data[_currentIndex.clamp(0, count - 1)];
+    if (!Get.isRegistered<UiSettingController>()) {
+      return _buildClassicMobile(context, cs);
+    }
+    return Obx(() {
+      final style = uiSettingController.mobileCarouselStyle;
+      return style == 'card'
+          ? _buildModernMobile(context, cs)
+          : _buildClassicMobile(context, cs);
+    });
+  }
+
+  Widget _buildClassicMobile(BuildContext context, ColorScheme cs) {
+    final count = _safeData.length;
+    final activeIdx = _classicIndex.clamp(0, count - 1);
+    final active = _safeData[activeIdx];
     final dotCount = math.min(count, 5);
-    final activeDot = _currentIndex % dotCount;
+    final activeDot = activeIdx % dotCount;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final cardWidth = (screenWidth * 0.44).clamp(152.0, 210.0);
+    final cardHeight = cardWidth * 1.44;
+    final metaParts = <String>[];
+    if (active.type != null && active.type!.trim().isNotEmpty) {
+      metaParts.add(active.type!.trim());
+    }
+    if (active.episodes != null && active.episodes! > 0) {
+      metaParts.add('${active.episodes} ${widget.isManga ? 'ch' : 'eps'}');
+    }
+    if (active.genres != null && active.genres!.isNotEmpty) {
+      metaParts.add(active.genres!.take(2).join(' · '));
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: 286,
+          height: cardHeight + 22,
           child: PageView.builder(
-            controller: _mobileController,
+            controller: _classicMobileController,
             clipBehavior: Clip.none,
             itemCount: count,
             onPageChanged: (i) {
-              setState(() => _currentIndex = i);
+              setState(() {
+                _classicIndex = i;
+                _currentIndex = i;
+              });
               if (!_isPaused && count > 1) {
                 _progressController.forward(from: 0);
               }
             },
             itemBuilder: (_, index) {
-              final anime = widget.data[index];
+              final anime = _safeData[index];
               final delta = index - _pageDelta;
               final absDelta = delta.abs().clamp(0.0, 1.0);
               final scale = 1.0 - (0.14 * absDelta);
-              final tilt = (delta * 0.075).clamp(-0.085, 0.085);
-              final opacity = 1.0 - (0.38 * absDelta);
+              final tilt = (delta * 0.085).clamp(-0.095, 0.095);
+              final arcDrop = 10.0 * absDelta;
+              final opacity = 1.0 - (0.34 * absDelta);
               final rating = _parseRating(anime.rating);
 
-              return Transform.rotate(
-                angle: tilt,
-                child: Transform.scale(
-                  scale: scale,
-                  child: Opacity(
-                    opacity: opacity,
-                    child: Center(
-                      child: GestureDetector(
-                        onTap: () => _navigateToDetails(anime),
-                        child: Container(
-                          width: 198,
-                          height: 276,
+              return OverflowBox(
+                maxWidth: cardWidth + 24,
+                maxHeight: cardHeight + 24,
+                child: Transform.translate(
+                  offset: Offset(0, arcDrop),
+                  child: Transform.rotate(
+                    angle: tilt,
+                    child: Transform.scale(
+                      scale: scale,
+                      child: Opacity(
+                        opacity: opacity,
+                        child: Center(
+                          child: GestureDetector(
+                            onTap: () => _navigateToDetails(anime),
+                            child: Container(
+                              width: cardWidth,
+                              height: cardHeight,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(22),
                             border: Border.all(
@@ -653,20 +738,22 @@ class _MainCarousaleState extends State<MainCarousale>
                               children: [
                                 _posterImage(anime.image, cs),
                                 Positioned(
-                                  left: 9,
-                                  top: 9,
-                                  child: _SpotlightChip(
-                                    label: '#${index + 1}',
+                                  left: 0,
+                                  top: 0,
+                                  child: _CornerRankBadge(
+                                    rank: index + 1,
+                                    cs: cs,
+                                    topLeftRadius: 21,
                                   ),
                                 ),
                                 if (rating > 0)
                                   Positioned(
-                                    right: 9,
-                                    top: 9,
-                                    child: _SpotlightChip(
-                                      label: rating.toStringAsFixed(1),
-                                      icon: Icons.star_rounded,
-                                      accent: cs.primary,
+                                    right: 0,
+                                    top: 0,
+                                    child: _CornerRatingBadge(
+                                      rating: rating,
+                                      cs: cs,
+                                      topRightRadius: 21,
                                     ),
                                   ),
                               ],
@@ -677,59 +764,67 @@ class _MainCarousaleState extends State<MainCarousale>
                     ),
                   ),
                 ),
+                ),
+              ),
               );
             },
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.85),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _formatStatus(active.status),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: cs.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+              Text(
+                _formatStatus(active.status).toUpperCase(),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: cs.primary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.1,
+                ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Text(
                 active.title ?? 'Unknown',
                 textAlign: TextAlign.center,
-                maxLines: 2,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: 'Poppins-Bold',
-                  fontSize: 19,
+                  fontSize: 16.5,
                   fontWeight: FontWeight.w800,
                   color: cs.onSurface,
-                  height: 1.18,
-                  letterSpacing: -0.35,
+                  height: 1.2,
+                  letterSpacing: -0.25,
                 ),
               ),
+              if (metaParts.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  metaParts.join('  ·  '),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () => _navigateToDetails(active),
-                      icon: const Icon(Icons.play_arrow_rounded, size: 19),
+                      icon: Icon(
+                        widget.isManga
+                            ? Icons.menu_book_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 19,
+                      ),
                       label: Text(
                         widget.isManga ? 'Read now' : 'Watch now',
                         style: const TextStyle(
@@ -748,28 +843,17 @@ class _MainCarousaleState extends State<MainCarousale>
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  InkWell(
+                  const SizedBox(width: 8),
+                  _CircleActionBtn(
+                    icon: Icons.bookmark_border_rounded,
+                    cs: cs,
                     onTap: () => _navigateToDetails(active),
-                    borderRadius: BorderRadius.circular(22),
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: cs.outlineVariant.withValues(alpha: 0.22),
-                          width: 0.9,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.info_outline_rounded,
-                        color: cs.onSurface,
-                        size: 20,
-                      ),
-                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _CircleActionBtn(
+                    icon: Icons.info_outline_rounded,
+                    cs: cs,
+                    onTap: () => _navigateToDetails(active),
                   ),
                 ],
               ),
@@ -805,7 +889,275 @@ class _MainCarousaleState extends State<MainCarousale>
     );
   }
 
-  Widget _posterImage(String? url, ColorScheme cs) {
+  Widget _buildModernMobile(BuildContext context, ColorScheme cs) {
+    final count = _safeData.length;
+    final dotCount = math.min(count, 5);
+    final activeDot = _currentIndex % dotCount;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 452,
+          child: PageView.builder(
+            controller: _mobileController,
+            padEnds: false,
+            itemCount: count,
+            onPageChanged: (i) {
+              setState(() => _currentIndex = i);
+              if (!_isPaused && count > 1) {
+                _progressController.forward(from: 0);
+              }
+            },
+            itemBuilder: (_, index) => Padding(
+              padding: EdgeInsets.only(
+                left: index == 0 ? 16 : 6,
+                right: index == count - 1 ? 16 : 6,
+              ),
+              child: _buildMobileSlide(context, index, cs),
+            ),
+          ),
+        ),
+        if (count > 1) ...[
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(dotCount, (i) {
+              final isSelected = i == activeDot;
+              return GestureDetector(
+                onTap: () => _goToSlide(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  width: isSelected ? 20 : 6,
+                  height: 5,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? cs.primary
+                        : cs.onSurface.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildMobileSlide(BuildContext context, int index, ColorScheme cs) {
+    final anime = _safeData[index];
+    final rating = _parseRating(anime.rating);
+    final statusLabel = _formatStatus(anime.status);
+    final posterUrl =
+        (anime.image != null && anime.image!.isNotEmpty)
+        ? anime.image!
+        : (anime.bannerImage ?? '');
+
+    final metaParts = <String>[];
+    if (anime.type != null && anime.type!.trim().isNotEmpty) {
+      metaParts.add(anime.type!.trim());
+    }
+    if (anime.episodes != null && anime.episodes! > 0) {
+      metaParts.add('${anime.episodes} ${widget.isManga ? 'ch' : 'eps'}');
+    }
+    if (anime.genres != null && anime.genres!.isNotEmpty) {
+      metaParts.add(anime.genres!.take(2).join(' · '));
+    }
+
+    return GestureDetector(
+      onTap: () => _navigateToDetails(anime),
+      child: Container(
+        decoration: BoxDecoration(
+          color: cs.surfaceContainer,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: cs.outlineVariant.withValues(alpha: 0.2),
+            width: 1,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(23),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _posterImage(posterUrl, cs, alignment: Alignment.topCenter),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.22),
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.45),
+                    ],
+                    stops: const [0.0, 0.45, 1.0],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                top: 0,
+                child: _CornerRankBadge(
+                  rank: index + 1,
+                  cs: cs,
+                  topLeftRadius: 22,
+                ),
+              ),
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 10,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainer.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.18),
+                      width: 0.9,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cs.primary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              statusLabel.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.7,
+                                color: cs.primary,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          if (rating > 0)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.star_rounded,
+                                  size: 14,
+                                  color: cs.primary,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  rating.toStringAsFixed(1),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        anime.title ?? 'Unknown',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Poppins-Bold',
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                          color: cs.onSurface,
+                          height: 1.2,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      if (metaParts.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          metaParts.join('  ·  '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () => _navigateToDetails(anime),
+                              icon: Icon(
+                                widget.isManga
+                                    ? Icons.menu_book_rounded
+                                    : Icons.play_arrow_rounded,
+                                size: 19,
+                              ),
+                              label: Text(
+                                widget.isManga ? 'Read now' : 'Watch now',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: cs.primary,
+                                foregroundColor: cs.onPrimary,
+                                elevation: 0,
+                                minimumSize: const Size.fromHeight(42),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(21),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _CircleActionBtn(
+                            icon: Icons.bookmark_border_rounded,
+                            cs: cs,
+                            onTap: () => _navigateToDetails(anime),
+                          ),
+                          const SizedBox(width: 8),
+                          _CircleActionBtn(
+                            icon: Icons.info_outline_rounded,
+                            cs: cs,
+                            onTap: () => _navigateToDetails(anime),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _posterImage(
+    String? url,
+    ColorScheme cs, {
+    Alignment alignment = Alignment.center,
+  }) {
     if (url == null || url.isEmpty) {
       return Container(
         color: cs.surfaceContainerHighest,
@@ -816,6 +1168,7 @@ class _MainCarousaleState extends State<MainCarousale>
     return CachedNetworkImage(
       imageUrl: url,
       fit: BoxFit.cover,
+      alignment: alignment,
       errorWidget: (_, __, ___) => Container(
         color: cs.surfaceContainerHighest,
         alignment: Alignment.center,
@@ -825,12 +1178,103 @@ class _MainCarousaleState extends State<MainCarousale>
   }
 }
 
+class _CornerRankBadge extends StatelessWidget {
+  final int rank;
+  final ColorScheme cs;
+  final double topLeftRadius;
+
+  const _CornerRankBadge({
+    required this.rank,
+    required this.cs,
+    required this.topLeftRadius,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 13, 7),
+      decoration: BoxDecoration(
+        color: cs.primary,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(topLeftRadius),
+          bottomRight: const Radius.circular(16),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: cs.primary.withValues(alpha: 0.35),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Text(
+        '#$rank',
+        style: TextStyle(
+          fontFamily: 'Poppins-Bold',
+          fontSize: 12.5,
+          fontWeight: FontWeight.w800,
+          color: cs.onPrimary,
+          height: 1.0,
+        ),
+      ),
+    );
+  }
+}
+
+class _CornerRatingBadge extends StatelessWidget {
+  final double rating;
+  final ColorScheme cs;
+  final double topRightRadius;
+
+  const _CornerRatingBadge({
+    required this.rating,
+    required this.cs,
+    required this.topRightRadius,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(11, 6, 12, 7),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.64),
+        borderRadius: BorderRadius.only(
+          topRight: Radius.circular(topRightRadius),
+          bottomLeft: const Radius.circular(16),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star_rounded, size: 13.5, color: cs.primary),
+          const SizedBox(width: 4),
+          Text(
+            rating.toStringAsFixed(1),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              height: 1.0,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SpotlightChip extends StatelessWidget {
   final String label;
   final IconData? icon;
   final Color? accent;
+  final BorderRadius? borderRadius;
 
-  const _SpotlightChip({required this.label, this.icon, this.accent});
+  const _SpotlightChip({
+    required this.label,
+    this.icon,
+    this.accent,
+    this.borderRadius,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -839,7 +1283,7 @@ class _SpotlightChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 11),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.56),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: borderRadius ?? BorderRadius.circular(14),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.16),
           width: 0.8,
@@ -892,6 +1336,40 @@ class _CircleNavBtn extends StatelessWidget {
         ),
         alignment: Alignment.center,
         child: Icon(icon, size: 18, color: cs.onSurface),
+      ),
+    );
+  }
+}
+
+class _CircleActionBtn extends StatelessWidget {
+  final IconData icon;
+  final ColorScheme cs;
+  final VoidCallback onTap;
+
+  const _CircleActionBtn({
+    required this.icon,
+    required this.cs,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(23),
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: cs.outlineVariant.withValues(alpha: 0.25),
+            width: 0.9,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Icon(icon, color: cs.onSurface, size: 19),
       ),
     );
   }

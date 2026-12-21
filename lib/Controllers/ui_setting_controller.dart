@@ -7,6 +7,7 @@ class UiSettingController extends GetxController {
   final _blurMultiplier = 1.0.obs;
   final _radiusMultiplier = 1.0.obs;
   final _spreadMultiplier = 1.0.obs;
+  final _mobileCarouselStyle = 'classic'.obs;
   @override
   void onInit() {
     super.onInit();
@@ -20,6 +21,7 @@ class UiSettingController extends GetxController {
     _blurMultiplier.value = UiKeys.blurMultiplier.get<double>(1.0);
     _radiusMultiplier.value = UiKeys.radiusMultiplier.get<double>(1.0);
     _spreadMultiplier.value = UiKeys.spreadMultiplier.get<double>(1.0);
+    _mobileCarouselStyle.value = UiKeys.mobileCarouselStyle.get<String>('classic');
   }
   double get glowMultiplier => _glowMultiplier.value;
   set glowMultiplier(double value) {
@@ -40,5 +42,10 @@ class UiSettingController extends GetxController {
   set spreadMultiplier(double value) {
     _spreadMultiplier.value = value;
     UiKeys.spreadMultiplier.set(value);
+  }
+  String get mobileCarouselStyle => _mobileCarouselStyle.value;
+  set mobileCarouselStyle(String value) {
+    _mobileCarouselStyle.value = value;
+    UiKeys.mobileCarouselStyle.set(value);
   }
 }
