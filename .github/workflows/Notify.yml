@@ -384,8 +384,19 @@ jobs:
           if [ -z "$BODY_TEXT" ]; then
             BODY_TEXT="A new version (${{ env.LATEST_TAG }}) is available. Tap to update."
           fi
+          TAG_LOWER=$(echo "${{ env.LATEST_TAG }}" | tr '[:upper:]' '[:lower:]')
+          if [[ "$TAG_LOWER" == *alpha* ]]; then
+            RELEASE_CHANNEL="Alpha"
+          elif [[ "$TAG_LOWER" == *beta* ]]; then
+            RELEASE_CHANNEL="Beta"
+          elif [[ "$TAG_LOWER" == *rc* ]]; then
+            RELEASE_CHANNEL="RC"
+          else
+            RELEASE_CHANNEL="Stable"
+          fi
           export NOTIF_VERSION="${{ env.LATEST_TAG }}"
-          export NOTIF_TITLE="AzyX ${{ env.LATEST_TAG }} Released"
+          export NOTIF_CHANNEL="$RELEASE_CHANNEL"
+          export NOTIF_TITLE="AzyX ${{ env.LATEST_TAG }} ($RELEASE_CHANNEL) Released"
           export NOTIF_BODY="$BODY_TEXT"
           export NOTIF_URL="https://github.com/${{ github.repository }}/releases/tag/${{ env.LATEST_TAG }}"
           node - <<'NODE'
@@ -449,6 +460,7 @@ jobs:
                     data: {
                       type: "update",
                       version: process.env.NOTIF_VERSION,
+                      channel: process.env.NOTIF_CHANNEL,
                       title: process.env.NOTIF_TITLE,
                       body: process.env.NOTIF_BODY,
                       url: process.env.NOTIF_URL,
