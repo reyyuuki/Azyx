@@ -1181,8 +1181,12 @@ class _ContinueMediaCardState extends State<_ContinueMediaCard> {
 
       return MouseRegion(
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
+        onEnter: (_) => WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_hovered) setState(() => _hovered = true);
+        }),
+        onExit: (_) => WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _hovered) setState(() => _hovered = false);
+        }),
         child: GestureDetector(
           onTap: widget.onTap,
           child: SizedBox(
@@ -1659,8 +1663,12 @@ class _ContinueItemCardState extends State<ContinueItemCard> {
 
       return MouseRegion(
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
+        onEnter: (_) => WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_hovered) setState(() => _hovered = true);
+        }),
+        onExit: (_) => WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _hovered) setState(() => _hovered = false);
+        }),
         child: InkWell(
           onTap: () => resumeHistoryItem(context, item),
           onLongPress: _showActionsSheet,
