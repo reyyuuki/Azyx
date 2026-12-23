@@ -7,7 +7,7 @@ class MobileDock extends StatelessWidget {
   final String primaryLabel;
   final VoidCallback onWatchTap;
   final VoidCallback? onListTap;
-  final VoidCallback onFavTap;
+  final VoidCallback? onFavTap;
   final VoidCallback? onLibraryTap;
   final bool isFavourite;
   final bool isListOn;
@@ -18,9 +18,9 @@ class MobileDock extends StatelessWidget {
     required this.primaryLabel,
     required this.onWatchTap,
     this.onListTap,
-    required this.onFavTap,
+    this.onFavTap,
     this.onLibraryTap,
-    required this.isFavourite,
+    this.isFavourite = false,
     this.isListOn = false,
     this.isInLibrary = false,
   });
@@ -75,18 +75,6 @@ class MobileDock extends StatelessWidget {
                 semanticsLabel: 'Add to list',
               ),
             ],
-            const SizedBox(width: 6.0),
-            AzButton.square(
-              icon: Icon(
-                isFavourite
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
-                color: isFavourite ? tones.accent : null,
-              ),
-              isOn: isFavourite,
-              onTap: onFavTap,
-              semanticsLabel: 'Favourite',
-            ),
             if (onLibraryTap != null) ...[
               const SizedBox(width: 6.0),
               AzButton.square(

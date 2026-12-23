@@ -18,7 +18,7 @@ class HeroSection extends StatelessWidget {
   final bool isInLibrary;
   final VoidCallback onWatchTap;
   final VoidCallback? onListTap;
-  final VoidCallback onFavTap;
+  final VoidCallback? onFavTap;
   final VoidCallback? onLibraryTap;
   final String? heroTag;
   final bool isLoading;
@@ -29,11 +29,11 @@ class HeroSection extends StatelessWidget {
     required this.primaryLabel,
     required this.listButtonLabel,
     required this.isListOn,
-    required this.isFavourite,
+    this.isFavourite = false,
     this.isInLibrary = false,
     required this.onWatchTap,
     this.onListTap,
-    required this.onFavTap,
+    this.onFavTap,
     this.onLibraryTap,
     this.heroTag,
     this.isLoading = false,
@@ -244,14 +244,6 @@ class HeroSection extends StatelessWidget {
                   onTap: onListTap!,
                   tooltip: listButtonLabel,
                 ),
-              _CircleActionButton(
-                icon: isFavourite
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
-                color: tones.accent,
-                onTap: onFavTap,
-                tooltip: 'Favourite',
-              ),
               if (onLibraryTap != null)
                 _CircleActionButton(
                   icon: isInLibrary

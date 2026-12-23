@@ -151,7 +151,7 @@ void main() {
 
     expect(find.text('Continue watching'), findsOneWidget);
     expect(find.byIcon(Icons.playlist_add_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_rounded), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
