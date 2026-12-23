@@ -38,6 +38,8 @@ class CommentsBackendService extends GetxController {
         return AuthKeys.malAuthToken.get<String>('');
       case ServicesType.simkl:
         return AuthKeys.simklAuthToken.get<String>('');
+      case ServicesType.kitsu:
+        return AuthKeys.kitsuAuthToken.get<String>('');
     }
   }
 

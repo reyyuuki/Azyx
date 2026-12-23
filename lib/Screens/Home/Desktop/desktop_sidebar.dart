@@ -124,6 +124,7 @@ class DesktopSidebar extends StatelessWidget {
       ServicesType.anilist => 'AniList',
       ServicesType.mal => 'MAL',
       ServicesType.simkl => 'SIMKL',
+      ServicesType.kitsu => 'Kitsu',
     };
   }
 

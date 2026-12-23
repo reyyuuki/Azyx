@@ -1,4 +1,5 @@
 import 'package:azyx/Controllers/anilist_auth.dart';
+import 'package:azyx/Controllers/services/kitsu_service.dart';
 import 'package:azyx/Controllers/services/mal_service.dart';
 import 'package:azyx/Controllers/services/models/base_service.dart';
 import 'package:azyx/Controllers/services/models/online_service.dart';
@@ -13,13 +14,14 @@ import 'package:azyx/Models/params.dart';
 import 'package:azyx/Models/user_media.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-enum ServicesType { anilist, mal, simkl }
+enum ServicesType { anilist, mal, simkl, kitsu }
 final serviceHandler = Get.find<ServiceHandler>();
 class ServiceHandler extends GetxController {
   final serviceType = ServicesType.mal.obs;
   final anilistService = Get.find<AnilistService>();
   final malService = Get.find<MalService>();
   final simklService = Get.find<SimklService>();
+  final kitsuService = Get.find<KitsuService>();
   BaseService get service {
     switch (serviceType.value) {
       case ServicesType.anilist:
@@ -28,6 +30,8 @@ class ServiceHandler extends GetxController {
         return malService;
       case ServicesType.simkl:
         return simklService;
+      case ServicesType.kitsu:
+        return kitsuService;
     }
   }
   OnlineService get onlineService {
@@ -38,6 +42,8 @@ class ServiceHandler extends GetxController {
         return malService;
       case ServicesType.simkl:
         return simklService;
+      case ServicesType.kitsu:
+        return kitsuService;
     }
   }
   Rx<User> get userData => onlineService.userData;
@@ -51,6 +57,7 @@ class ServiceHandler extends GetxController {
     malService.autoLogin(),
     anilistService.autoLogin(),
     simklService.autoLogin(),
+    kitsuService.autoLogin(),
   ]);
   @override
   Future<void> refresh() => onlineService.refresh();

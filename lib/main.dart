@@ -10,6 +10,7 @@ import 'package:azyx/Controllers/discord/discord_rpc.dart';
 import 'package:azyx/Controllers/sync/gist_sync_controller.dart';
 import 'package:azyx/Controllers/local_history_controller.dart';
 import 'package:azyx/Controllers/offline_controller.dart';
+import 'package:azyx/Controllers/services/kitsu_service.dart';
 import 'package:azyx/Controllers/services/mal_service.dart';
 import 'package:azyx/Controllers/services/community_service.dart';
 import 'package:azyx/Controllers/services/service_handler.dart';
@@ -134,6 +135,7 @@ void main(List<String> args) async {
       Get.put(AnilistService());
       Get.put(MalService());
       Get.put(SimklService());
+      Get.put(KitsuService());
       Get.put(ServiceHandler());
       Get.put(CommunityService());
       Get.put(CommentsBackendService());

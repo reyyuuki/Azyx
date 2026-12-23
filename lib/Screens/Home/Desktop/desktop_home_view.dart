@@ -55,18 +55,21 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         ServicesType.anilist => serviceHandler.anilistService.spotlight,
         ServicesType.mal => serviceHandler.malService.spotlight,
         ServicesType.simkl => serviceHandler.simklService.spotlight,
+        ServicesType.kitsu => serviceHandler.kitsuService.spotlight,
       };
 
   List<Media> get _activeTrending => switch (serviceHandler.serviceType.value) {
         ServicesType.anilist => serviceHandler.anilistService.trending,
         ServicesType.mal => serviceHandler.malService.trending,
         ServicesType.simkl => serviceHandler.simklService.trendingSeries,
+        ServicesType.kitsu => serviceHandler.kitsuService.trending,
       };
 
   List<Media> get _activePopular => switch (serviceHandler.serviceType.value) {
         ServicesType.anilist => serviceHandler.anilistService.popular,
         ServicesType.mal => serviceHandler.malService.popular,
         ServicesType.simkl => serviceHandler.simklService.popular,
+        ServicesType.kitsu => serviceHandler.kitsuService.popular,
       };
 
   List<Media> get _activeTopUpcoming =>
@@ -74,6 +77,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         ServicesType.anilist => serviceHandler.anilistService.topUpcoming,
         ServicesType.mal => serviceHandler.malService.topUpcoming,
         ServicesType.simkl => serviceHandler.simklService.topUpcoming,
+        ServicesType.kitsu => serviceHandler.kitsuService.topUpcoming,
       };
 
   List<Media> get _activeTrendingManga =>
@@ -81,6 +85,7 @@ class _DesktopHomeViewState extends State<DesktopHomeView> {
         ServicesType.anilist => serviceHandler.anilistService.trendingM,
         ServicesType.mal => serviceHandler.malService.trendingM,
         ServicesType.simkl => serviceHandler.simklService.trendingMovies,
+        ServicesType.kitsu => serviceHandler.kitsuService.trendingM,
       };
 
   void _resumeOrOpen(
@@ -2016,10 +2021,16 @@ class _FannedCollectionCardState extends State<FannedCollectionCard> {
     final urls = widget.posterUrls;
 
     return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() {
-        _isHovered = false;
-        _isTapped = false;
+      onEnter: (_) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_isHovered) setState(() => _isHovered = true);
+      }),
+      onExit: (_) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && (_isHovered || _isTapped)) {
+          setState(() {
+            _isHovered = false;
+            _isTapped = false;
+          });
+        }
       }),
       cursor: SystemMouseCursors.click,
       child: GestureDetector(

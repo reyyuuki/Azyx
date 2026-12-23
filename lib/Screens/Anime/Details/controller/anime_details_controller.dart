@@ -392,6 +392,7 @@ class AnimeDetailsController extends GetxController {
         ServicesType.anilist => 'AniList',
         ServicesType.mal => 'MyAnimeList',
         ServicesType.simkl => 'SIMKL',
+        ServicesType.kitsu => 'Kitsu',
       };
 
   Future<void> toggleFavourite() async {

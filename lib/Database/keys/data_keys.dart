@@ -13,6 +13,8 @@ enum AuthKeys {
   malAuthToken,
   malRefreshToken,
   simklAuthToken,
+  kitsuAuthToken,
+  kitsuRefreshToken,
   serviceType,
 }
 enum SourceKeys {
