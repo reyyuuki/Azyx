@@ -162,45 +162,85 @@ class _WatchSectionState extends State<WatchSection> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isWide = MediaQuery.sizeOf(context).width >= 760;
+
+    final sourceDropdown = Obx(
+      () => CustomSourceDropdown(
+        items: sourceController.installedExtensions,
+        sourceController: sourceController,
+        selectedSource:
+            sourceController.activeSource.value ??
+            sourceController.installedExtensions.first,
+        labelText: 'Source',
+        onChanged: (value) {
+          if (value != null) {
+            final matched = sourceController.installedExtensions.firstWhere(
+              (i) =>
+                  i.id.toString() == value ||
+                  "${i.name}_${i.id}" == value ||
+                  i.name == value,
+              orElse: () => sourceController.installedExtensions.first,
+            );
+            widget.onSourceChanged(value);
+            sourceController.setActiveSource(matched);
+          }
+        },
+      ),
+    );
+
+    final mappedTitle = MappedTitle(
+      name: "Episode Count",
+      animeTitle: widget.animeTitle,
+      totalEpisodes: widget.totalEpisodes,
+    );
+
+    final wrongTitleButton = OutlinedButton.icon(
+      onPressed: () {
+        searchError.value = false;
+        wrongTitleSearchData.value = [];
+        wrongTitle.text = widget.animeTitle.value;
+        wrongTitleSearch(wrongTitle.text, context);
+        _showWrongTitleSheet(context);
+      },
+      icon: const Icon(Icons.edit_rounded, size: 15),
+      label: const Text(
+        "Wrong title?",
+        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: colorScheme.onSurface,
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.25),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       children: [
-        Obx(
-          () => CustomSourceDropdown(
-            items: sourceController.installedExtensions,
-            sourceController: sourceController,
-            selectedSource:
-                sourceController.activeSource.value ??
-                sourceController.installedExtensions.first,
-            labelText: 'Source',
-            onChanged: (value) {
-              if (value != null) {
-                final matched = sourceController.installedExtensions.firstWhere(
-                  (i) =>
-                      i.id.toString() == value ||
-                      "${i.name}_${i.id}" == value ||
-                      i.name == value,
-                  orElse: () => sourceController.installedExtensions.first,
-                );
-                widget.onSourceChanged(value);
-                sourceController.setActiveSource(matched);
-              }
-            },
-          ),
-        ),
-        const SizedBox(height: 18),
-        MappedTitle(
-          name: "Episode Count",
-          animeTitle: widget.animeTitle,
-          totalEpisodes: widget.totalEpisodes,
-        ),
-        const SizedBox(height: 26),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
+        if (isWide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: sourceDropdown),
+              const SizedBox(width: 14),
+              Expanded(child: mappedTitle),
+            ],
+          )
+        else ...[
+          sourceDropdown,
+          const SizedBox(height: 16),
+          mappedTitle,
+        ],
+        const SizedBox(height: 22),
+        if (isWide)
+          Row(
+            children: [
+              Text(
                 "Episodes",
                 style: TextStyle(
                   fontSize: 20,
@@ -209,57 +249,42 @@ class _WatchSectionState extends State<WatchSection> {
                   letterSpacing: -0.3,
                 ),
               ),
-            ),
-            GestureDetector(
-              onTap: () {
-                searchError.value = false;
-                wrongTitleSearchData.value = [];
-                wrongTitle.text = widget.animeTitle.value;
-                wrongTitleSearch(wrongTitle.text, context);
-                _showWrongTitleSheet(context);
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.secondaryContainer.withOpacity(0.35),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withOpacity(0.12),
-                    width: 0.5,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.edit_rounded,
-                      size: 14,
-                      color: colorScheme.onSecondaryContainer,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      "Wrong title?",
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: colorScheme.onSecondaryContainer,
-                      ),
-                    ),
-                  ],
+              const SizedBox(width: 16),
+              Expanded(
+                child: SearchBox(
+                  onChanged: handleEpisodes,
+                  ontap: () {},
+                  name: "Filter episodes...",
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        SearchBox(
-          onChanged: handleEpisodes,
-          ontap: () {},
-          name: "Filter episodes...",
-        ),
+              const SizedBox(width: 10),
+              wrongTitleButton,
+            ],
+          )
+        else ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  "Episodes",
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: colorScheme.onSurface,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+              wrongTitleButton,
+            ],
+          ),
+          const SizedBox(height: 14),
+          SearchBox(
+            onChanged: handleEpisodes,
+            ontap: () {},
+            name: "Filter episodes...",
+          ),
+        ],
         const SizedBox(height: 16),
         Obx(() => _buildFilterChips(colorScheme)),
         const SizedBox(height: 4),

@@ -111,125 +111,113 @@ class EpisodesList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Column(
-      children: episodeList.map((episode) {
-        return GestureDetector(
-          onTap: () {
-            episodeTitle.value = episode.title ?? '';
-            hasError.value = false;
-            final scrapeToken =
-                'scrape_${DateTime.now().millisecondsSinceEpoch}_${episode.number}_${Random().nextInt(10000)}';
-            final sourceEpisode = DEpisode(
-              episodeNumber: episode.number,
-              url: episode.url,
-              sortMap: episode.effectiveSortMap,
-            );
-            log(
-              '[EpisodesList] Tapped EP ${episode.number} url=${episode.url} sortMap=${sourceEpisode.sortMap}',
-            );
-            final methods = sourceController.activeSource.value!.methods;
-            final nativeStream = methods.getVideoListStream(
-              sourceEpisode,
-              parameters: SourceParams(cancelToken: scrapeToken),
-            );
-            final stream = nativeStream ??
-                () async* {
-                  try {
-                    final list = await methods.getVideoList(
-                      sourceEpisode,
-                      parameters: SourceParams(cancelToken: scrapeToken),
-                    );
-                    for (final video in list) {
-                      yield video;
-                    }
-                  } catch (e) {
-                    log('[EpisodesList] getVideoList error: $e');
-                  }
-                }();
-            showModalBottomSheet(
-              context: context,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-              ),
-              isScrollControlled: true,
-              enableDrag: true,
-              elevation: 5,
-              barrierColor: Colors.black87.withOpacity(0.5),
-              builder: (_) {
-                return StreamEpisodeSheet(
-                  stream: stream,
-                  number: episode.number,
-                  title: title,
-                  image: image,
-                  id: id,
-                  episodeList: episodeList,
-                  episodeTitle: episodeTitle,
-                  hasError: hasError,
-                );
-              },
-            ).whenComplete(() {
-              sourceController.activeSource.value?.cancelRequest(scrapeToken);
-            });
-          },
-          child: Container(
-            height: 105,
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withOpacity(0.35),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: colorScheme.outline.withOpacity(0.12),
-                width: 0.8,
-              ),
-            ),
+
+    void openEpisode(Episode episode) {
+      episodeTitle.value = episode.title ?? '';
+      hasError.value = false;
+      final scrapeToken =
+          'scrape_${DateTime.now().millisecondsSinceEpoch}_${episode.number}_${Random().nextInt(10000)}';
+      final sourceEpisode = DEpisode(
+        episodeNumber: episode.number,
+        url: episode.url,
+        sortMap: episode.effectiveSortMap,
+      );
+      log(
+        '[EpisodesList] Tapped EP ${episode.number} url=${episode.url} sortMap=${sourceEpisode.sortMap}',
+      );
+      final methods = sourceController.activeSource.value!.methods;
+      final nativeStream = methods.getVideoListStream(
+        sourceEpisode,
+        parameters: SourceParams(cancelToken: scrapeToken),
+      );
+      final stream = nativeStream ??
+          () async* {
+            try {
+              final list = await methods.getVideoList(
+                sourceEpisode,
+                parameters: SourceParams(cancelToken: scrapeToken),
+              );
+              for (final video in list) {
+                yield video;
+              }
+            } catch (e) {
+              log('[EpisodesList] getVideoList error: $e');
+            }
+          }();
+      showModalBottomSheet(
+        context: context,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        ),
+        isScrollControlled: true,
+        enableDrag: true,
+        elevation: 5,
+        barrierColor: Colors.black87.withValues(alpha: 0.5),
+        builder: (_) {
+          return StreamEpisodeSheet(
+            stream: stream,
+            number: episode.number,
+            title: title,
+            image: image,
+            id: id,
+            episodeList: episodeList,
+            episodeTitle: episodeTitle,
+            hasError: hasError,
+          );
+        },
+      ).whenComplete(() {
+        sourceController.activeSource.value?.cancelRequest(scrapeToken);
+      });
+    }
+
+    Widget buildEpisodeCard(Episode episode, {required bool isCompact}) {
+      final thumbWidth = isCompact ? 114.0 : 132.0;
+      return Material(
+        color: colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openEpisode(episode),
+          child: SizedBox(
+            height: 98,
             child: Row(
               children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.horizontal(
-                    left: Radius.circular(18),
-                  ),
-                  child: SizedBox(
-                    width: 140,
-                    height: 105,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        CachedNetworkImage(
-                          imageUrl: image,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) =>
-                              const ShimmerEffect(height: 105, width: 140),
-                        ),
-                        Container(color: Colors.black.withOpacity(0.3)),
-                        Center(
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primary.withOpacity(0.85),
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: colorScheme.primary.withOpacity(0.4),
-                                  blurRadius: 10,
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
+                SizedBox(
+                  width: thumbWidth,
+                  height: 98,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      CachedNetworkImage(
+                        imageUrl: image,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) =>
+                            ShimmerEffect(height: 98, width: thumbWidth),
+                      ),
+                      Container(color: Colors.black.withValues(alpha: 0.25)),
+                      Center(
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: colorScheme.primary.withValues(alpha: 0.9),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.play_arrow_rounded,
+                            color: colorScheme.onPrimary,
+                            size: 19,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
+                      horizontal: 12,
+                      vertical: 10,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,15 +229,11 @@ class EpisodesList extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: colorScheme.primary.withOpacity(0.18),
+                            color: colorScheme.primary.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: colorScheme.primary.withOpacity(0.3),
-                              width: 0.8,
-                            ),
                           ),
                           child: Text(
-                            'Episode ${episode.number}',
+                            'EP ${episode.number}',
                             style: TextStyle(
                               color: colorScheme.primary,
                               fontSize: 11,
@@ -258,30 +242,65 @@ class EpisodesList extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        AzyXText(
-                          text: episode.title ?? 'Episode ${episode.number}',
-                          fontVariant: FontVariant.bold,
-                          fontSize: 14,
+                        Text(
+                          episode.title ?? 'Episode ${episode.number}',
                           maxLines: 2,
-                          color: colorScheme.onSurface,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13.5,
+                            color: colorScheme.onSurface,
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(right: 12),
+                  padding: const EdgeInsets.only(right: 10),
                   child: Icon(
                     Icons.chevron_right_rounded,
-                    color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-                    size: 22,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
+                    size: 20,
                   ),
                 ),
               ],
             ),
           ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        if (w < 680) {
+          return Column(
+            children: [
+              for (int i = 0; i < episodeList.length; i++) ...[
+                buildEpisodeCard(episodeList[i], isCompact: false),
+                if (i < episodeList.length - 1) const SizedBox(height: 8),
+              ],
+            ],
+          );
+        }
+
+        final cols = w >= 1080 ? 3 : 2;
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            mainAxisExtent: 98,
+          ),
+          itemCount: episodeList.length,
+          itemBuilder: (context, index) =>
+              buildEpisodeCard(episodeList[index], isCompact: true),
         );
-      }).toList(),
+      },
     );
   }
 }

@@ -114,199 +114,209 @@ class AnifyEpisodesWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Column(
-      children: anifyEpisodes.map((entry) {
-        return GestureDetector(
-          onTap: () {
-            episodeTitle.value = entry.title ?? '';
-            hasError.value = false;
-            final scrapeToken =
-                'scrape_${DateTime.now().millisecondsSinceEpoch}_${entry.number}_${Random().nextInt(10000)}';
-            final sourceEpisode = DEpisode(
-              episodeNumber: entry.number,
-              url: entry.url,
-              sortMap: entry.effectiveSortMap,
-            );
-            log(
-              '[AnifyEpisodesList] Tapped EP ${entry.number} url=${entry.url} sortMap=${sourceEpisode.sortMap}',
-            );
-            final methods = sourceController.activeSource.value!.methods;
-            final nativeStream = methods.getVideoListStream(
-              sourceEpisode,
-              parameters: SourceParams(cancelToken: scrapeToken),
-            );
-            final stream = nativeStream ??
-                () async* {
-                  try {
-                    final list = await methods.getVideoList(
-                      sourceEpisode,
-                      parameters: SourceParams(cancelToken: scrapeToken),
-                    );
-                    for (final video in list) {
-                      yield video;
-                    }
-                  } catch (e) {
-                    log('[AnifyEpisodesList] getVideoList error: $e');
-                  }
-                }();
-            showModalBottomSheet(
-              context: context,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-              ),
-              isScrollControlled: true,
-              enableDrag: true,
-              elevation: 5,
-              barrierColor: Colors.black87.withOpacity(0.5),
-              builder: (_) {
-                return StreamEpisodeSheet(
-                  stream: stream,
-                  number: entry.number,
-                  title: title,
-                  image: image,
-                  id: id,
-                  episodeList: anifyEpisodes,
-                  episodeTitle: episodeTitle,
-                  hasError: hasError,
-                );
-              },
-            ).whenComplete(() {
-              sourceController.activeSource.value?.cancelRequest(scrapeToken);
-            });
-          },
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 14),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainer.withOpacity(0.5),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: colorScheme.outlineVariant.withOpacity(0.1),
-                width: 0.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.06),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(18),
-                  ),
-                  child: SizedBox(
-                    height: 160,
-                    width: double.infinity,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        CachedNetworkImage(
-                          imageUrl: entry.thumbnail ?? image,
-                          fit: BoxFit.cover,
-                          filterQuality: FilterQuality.high,
-                          placeholder: (context, url) => ShimmerEffect(
-                            height: 160,
-                            width: MediaQuery.of(context).size.width,
-                          ),
-                        ),
-                        Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black.withOpacity(0.55),
-                              ],
-                              stops: const [0.4, 1.0],
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 10,
-                          left: 10,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primary,
-                              borderRadius: BorderRadius.circular(8),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: colorScheme.primary.withOpacity(0.4),
-                                  blurRadius: 8,
-                                  spreadRadius: 0,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Text(
-                              'EP ${entry.number}',
-                              style: TextStyle(
-                                color: colorScheme.onPrimary,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Center(
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.35),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withOpacity(0.25),
-                                width: 1.5,
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 28,
-                            ),
-                          ),
-                        ),
-                      ],
+
+    void openEpisode(Episode entry) {
+      episodeTitle.value = entry.title ?? '';
+      hasError.value = false;
+      final scrapeToken =
+          'scrape_${DateTime.now().millisecondsSinceEpoch}_${entry.number}_${Random().nextInt(10000)}';
+      final sourceEpisode = DEpisode(
+        episodeNumber: entry.number,
+        url: entry.url,
+        sortMap: entry.effectiveSortMap,
+      );
+      log(
+        '[AnifyEpisodesList] Tapped EP ${entry.number} url=${entry.url} sortMap=${sourceEpisode.sortMap}',
+      );
+      final methods = sourceController.activeSource.value!.methods;
+      final nativeStream = methods.getVideoListStream(
+        sourceEpisode,
+        parameters: SourceParams(cancelToken: scrapeToken),
+      );
+      final stream = nativeStream ??
+          () async* {
+            try {
+              final list = await methods.getVideoList(
+                sourceEpisode,
+                parameters: SourceParams(cancelToken: scrapeToken),
+              );
+              for (final video in list) {
+                yield video;
+              }
+            } catch (e) {
+              log('[AnifyEpisodesList] getVideoList error: $e');
+            }
+          }();
+      showModalBottomSheet(
+        context: context,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        ),
+        isScrollControlled: true,
+        enableDrag: true,
+        elevation: 5,
+        barrierColor: Colors.black87.withValues(alpha: 0.5),
+        builder: (_) {
+          return StreamEpisodeSheet(
+            stream: stream,
+            number: entry.number,
+            title: title,
+            image: image,
+            id: id,
+            episodeList: anifyEpisodes,
+            episodeTitle: episodeTitle,
+            hasError: hasError,
+          );
+        },
+      ).whenComplete(() {
+        sourceController.activeSource.value?.cancelRequest(scrapeToken);
+      });
+    }
+
+    Widget buildEpisodeCard(Episode entry, {required bool isGrid}) {
+      return Material(
+        color: colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openEpisode(entry),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: isGrid ? 140 : 160,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CachedNetworkImage(
+                      imageUrl: entry.thumbnail ?? image,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.high,
+                      placeholder: (context, url) => ShimmerEffect(
+                        height: isGrid ? 140 : 160,
+                        width: MediaQuery.of(context).size.width,
+                      ),
                     ),
-                  ),
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.55),
+                          ],
+                          stops: const [0.4, 1.0],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'EP ${entry.number}',
+                          style: TextStyle(
+                            color: colorScheme.onPrimary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.42),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AzyXText(
-                        text: entry.title ?? 'Episode ${entry.number}',
-                        fontVariant: FontVariant.bold,
-                        fontSize: 15,
-                        maxLines: 2,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.title ?? 'Episode ${entry.number}',
+                      maxLines: isGrid ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
                         color: colorScheme.onSurface,
                       ),
-                      if (entry.desc.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        AzyXText(
-                          text: entry.desc,
+                    ),
+                    if (entry.desc.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        entry.desc,
+                        maxLines: isGrid ? 2 : 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
                           fontSize: 12,
-                          maxLines: 3,
-                          color: colorScheme.onSurfaceVariant.withOpacity(0.7),
+                          color: colorScheme.onSurfaceVariant,
                         ),
-                      ],
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        if (w < 680) {
+          return Column(
+            children: [
+              for (int i = 0; i < anifyEpisodes.length; i++) ...[
+                buildEpisodeCard(anifyEpisodes[i], isGrid: false),
+                if (i < anifyEpisodes.length - 1) const SizedBox(height: 12),
+              ],
+            ],
+          );
+        }
+
+        final cols = w >= 1080 ? 3 : 2;
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 238,
+          ),
+          itemCount: anifyEpisodes.length,
+          itemBuilder: (context, index) =>
+              buildEpisodeCard(anifyEpisodes[index], isGrid: true),
         );
-      }).toList(),
+      },
     );
   }
 }

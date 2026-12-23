@@ -102,116 +102,143 @@ class _WatchSectionState extends State<ReadSection> {
   }
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isWide = MediaQuery.sizeOf(context).width >= 760;
+
+    final sourceDropdown = CustomSourceDropdown(
+      items: sourceController.installedMangaExtensions,
+      selectedSource: sourceController.activeMangaSource.value,
+      sourceController: sourceController,
+      labelText: 'Choose Source',
+      onChanged: (value) {
+        if (value != null) {
+          final matched = sourceController.installedMangaExtensions.firstWhere(
+            (i) =>
+                i.id.toString() == value ||
+                "${i.name}_${i.id}" == value ||
+                i.name == value,
+            orElse: () => sourceController.installedMangaExtensions.first,
+          );
+          widget.onSourceChanged();
+          sourceController.activeMangaSource.value = matched;
+          sourceController.setActiveSource(matched);
+          setState(() {
+            widget.hasError.value = false;
+          });
+        }
+      },
+    );
+
+    final mappedTitle = MappedTitle(
+      name: "Total Chapters",
+      animeTitle: widget.animeTitle,
+      totalEpisodes: widget.totalEpisodes,
+    );
+
+    final wrongTitleButton = OutlinedButton.icon(
+      onPressed: () {
+        widget.hasError.value = false;
+        wrongTitle.text = widget.animeTitle.value;
+        wrongTitleSearch(wrongTitle.text, context);
+        wrongTitleSheet(context);
+      },
+      icon: const Icon(Icons.edit_rounded, size: 15),
+      label: const Text(
+        'Wrong Title?',
+        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: cs.onSurface,
+        side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.25)),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+
+    final sortButton = IconButton.filledTonal(
+      tooltip: 'Reverse order',
+      onPressed: () => filteredList.value = filteredList.reversed.toList(),
+      icon: const Icon(Broken.arrow_3, size: 18),
+      style: IconButton.styleFrom(
+        backgroundColor: cs.primary.withValues(alpha: 0.14),
+        foregroundColor: cs.primary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+
     return ListView(
-      padding: const EdgeInsets.all(15),
+      padding: EdgeInsets.all(isWide ? 20 : 15),
       shrinkWrap: true,
       physics: const BouncingScrollPhysics(),
       children: [
-        CustomSourceDropdown(
-          items: sourceController.installedMangaExtensions,
-          selectedSource: sourceController.activeMangaSource.value,
-          sourceController: sourceController,
-          labelText: 'Choose Source',
-          onChanged: (value) {
-            if (value != null) {
-              final matched = sourceController.installedMangaExtensions
-                  .firstWhere(
-                    (i) =>
-                        i.id.toString() == value ||
-                        "${i.name}_${i.id}" == value ||
-                        i.name == value,
-                    orElse: () =>
-                        sourceController.installedMangaExtensions.first,
-                  );
-              widget.onSourceChanged();
-              sourceController.activeMangaSource.value = matched;
-              sourceController.setActiveSource(matched);
-              setState(() {
-                widget.hasError.value = false;
-              });
-            }
-          },
-        ),
+        if (isWide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: sourceDropdown),
+              const SizedBox(width: 14),
+              Expanded(child: mappedTitle),
+            ],
+          )
+        else ...[
+          sourceDropdown,
+          const SizedBox(height: 16),
+          mappedTitle,
+        ],
         const SizedBox(height: 20),
-        MappedTitle(
-          name: "Total Chapters",
-          animeTitle: widget.animeTitle,
-          totalEpisodes: widget.totalEpisodes,
-        ),
-        const SizedBox(height: 20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const AzyXText(
-              text: "Chapters",
-              fontVariant: FontVariant.bold,
-              fontSize: 25,
-            ),
-            GestureDetector(
-              onTap: () => filteredList.value = filteredList.reversed.toList(),
-              child: AzyXContainer(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  color: Theme.of(context).colorScheme.primary,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withOpacity(1.glowMultiplier()),
-                      blurRadius: 10.blurMultiplier(),
-                      spreadRadius: 2.spreadMultiplier(),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  Broken.arrow_3,
-                  color: Theme.of(context).colorScheme.inversePrimary,
-                  shadows: [
-                    BoxShadow(
-                      color: Theme.of(context).colorScheme.inversePrimary,
-                      blurRadius: 10.blurMultiplier(),
-                      spreadRadius: 2.spreadMultiplier(),
-                    ),
-                  ],
+        if (isWide)
+          Row(
+            children: [
+              const AzyXText(
+                text: "Chapters",
+                fontVariant: FontVariant.bold,
+                fontSize: 22,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: SearchBox(
+                  name: "Search Chapter",
+                  ontap: () {},
+                  onChanged: (value) {
+                    handleEpisodes(value);
+                  },
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        GestureDetector(
-          onTap: () {
-            widget.hasError.value = false;
-            wrongTitle.text = widget.animeTitle.value;
-            wrongTitleSearch(wrongTitle.text, context);
-            wrongTitleSheet(context);
-          },
-          child: Align(
-            alignment: Alignment.bottomRight,
-            child: Text(
-              "Wrong Title?",
-              style: TextStyle(
-                fontFamily: "Poppins-Bold",
-                fontSize: 16,
-                decoration: TextDecoration.underline,
-                decorationColor: Theme.of(context).colorScheme.primary,
-                decorationThickness: 2,
-                color: Theme.of(context).colorScheme.primary,
+              const SizedBox(width: 10),
+              wrongTitleButton,
+              const SizedBox(width: 8),
+              sortButton,
+            ],
+          )
+        else ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const AzyXText(
+                text: "Chapters",
+                fontVariant: FontVariant.bold,
+                fontSize: 22,
               ),
-              textAlign: TextAlign.right,
-            ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  wrongTitleButton,
+                  const SizedBox(width: 8),
+                  sortButton,
+                ],
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 10),
-        SearchBox(
-          name: "Search Chapter",
-          ontap: () {},
-          onChanged: (value) {
-            handleEpisodes(value);
-          },
-        ),
-        const SizedBox(height: 20),
+          const SizedBox(height: 12),
+          SearchBox(
+            name: "Search Chapter",
+            ontap: () {},
+            onChanged: (value) {
+              handleEpisodes(value);
+            },
+          ),
+        ],
+        const SizedBox(height: 18),
         Obx(
           () => widget.hasError.value
               ? Image.asset('assets/images/sticker.png', fit: BoxFit.contain)
@@ -227,32 +254,65 @@ class _WatchSectionState extends State<ReadSection> {
                     ),
                   ),
                 )
-              : Column(
-                  children: filteredList.map((ch) {
-                    return GestureDetector(
-                      onTap: () {
-                        log('[AzyX ReadSection] Tapped: title="${ch.title}" link="${ch.link}" number=${ch.number}');
-                        log('[AzyX ReadSection] chaptersList.length=${widget.chaptersList.length} filteredList.length=${filteredList.length}');
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) {
-                              return ReadPage(
-                                mediaId: widget.id,
-                                syncId: widget.syncId.value,
-                                source: widget.selectedSource.value,
-                                chapterList: widget.chaptersList,
-                                link: ch.link!,
-                                mangaTitle: widget.animeTitle.value,
-                                mangaImage: widget.image,
-                              );
-                            },
-                          ),
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final w = constraints.maxWidth;
+                    void openChapter(Chapter ch) {
+                      log('[AzyX ReadSection] Tapped: title="${ch.title}" link="${ch.link}" number=${ch.number}');
+                      log('[AzyX ReadSection] chaptersList.length=${widget.chaptersList.length} filteredList.length=${filteredList.length}');
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) {
+                            return ReadPage(
+                              mediaId: widget.id,
+                              syncId: widget.syncId.value,
+                              source: widget.selectedSource.value,
+                              chapterList: widget.chaptersList,
+                              link: ch.link!,
+                              mangaTitle: widget.animeTitle.value,
+                              mangaImage: widget.image,
+                            );
+                          },
+                        ),
+                      );
+                    }
+
+                    if (w < 680) {
+                      return Column(
+                        children: [
+                          for (int i = 0; i < filteredList.length; i++) ...[
+                            GestureDetector(
+                              onTap: () => openChapter(filteredList[i]),
+                              child: ChapterItem(chapter: filteredList[i]),
+                            ),
+                            if (i < filteredList.length - 1)
+                              const SizedBox(height: 6),
+                          ],
+                        ],
+                      );
+                    }
+
+                    final cols = w >= 1080 ? 3 : 2;
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: cols,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        mainAxisExtent: 68,
+                      ),
+                      itemCount: filteredList.length,
+                      itemBuilder: (context, index) {
+                        final ch = filteredList[index];
+                        return GestureDetector(
+                          onTap: () => openChapter(ch),
+                          child: ChapterItem(chapter: ch),
                         );
                       },
-                      child: ChapterItem(chapter: ch),
                     );
-                  }).toList(),
+                  },
                 ),
         ),
         100.height,
