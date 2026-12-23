@@ -88,7 +88,9 @@ class UpdateNotifier extends GetxController {
         final url = raw['browser_download_url']?.toString() ?? '';
         final size = (raw['size'] as num?)?.toInt() ?? 0;
         if (name.isNotEmpty && url.isNotEmpty) {
-          assets.add(_ReleaseAsset(name: name, downloadUrl: url, sizeBytes: size));
+          assets.add(
+            _ReleaseAsset(name: name, downloadUrl: url, sizeBytes: size),
+          );
         }
       }
     }
@@ -132,7 +134,10 @@ class UpdateNotifier extends GetxController {
     return assets.first;
   }
 
-  static Future<void> checkUpdate({bool showFeedback = false}) async {
+  static Future<void> checkUpdate({
+    bool showFeedback = false,
+    bool forceShow = false,
+  }) async {
     const url = "https://api.github.com/repos/reyyuuki/AzyX/releases/latest";
     try {
       if (showFeedback) {
@@ -144,13 +149,14 @@ class UpdateNotifier extends GetxController {
         final latestVersion = data['tag_name'].toString().replaceFirst("v", "");
         final changelog = data['body'] ?? '';
         final releaseTitle = data['name'] ?? '';
-        final htmlUrl = data['html_url']?.toString() ??
+        final htmlUrl =
+            data['html_url']?.toString() ??
             'https://github.com/reyyuuki/AzyX/releases/latest';
         final asset = _pickAssetForPlatform(data['assets']);
         final packageInfo = await PackageInfo.fromPlatform();
         final currentVersion = packageInfo.version;
         Utils.log("$latestVersion == $currentVersion");
-        if (_isNewerVersion(latestVersion, currentVersion)) {
+        if (forceShow || _isNewerVersion(latestVersion, currentVersion)) {
           if (Get.context != null) {
             _showUpdateBottomSheet(
               Get.context!,
@@ -190,7 +196,8 @@ class UpdateNotifier extends GetxController {
         final latestVersion = data['tag_name'].toString().replaceFirst("v", "");
         final changelog = data['body']?.toString() ?? '';
         final releaseTitle = data['name']?.toString() ?? 'Update Available';
-        final htmlUrl = data['html_url']?.toString() ??
+        final htmlUrl =
+            data['html_url']?.toString() ??
             'https://github.com/reyyuuki/AzyX/releases/latest';
         final asset = _pickAssetForPlatform(data['assets']);
         final packageInfo = await PackageInfo.fromPlatform();
@@ -243,12 +250,7 @@ class UpdateNotifier extends GetxController {
   }
 }
 
-enum _DownloadPhase {
-  idle,
-  downloading,
-  completed,
-  failed,
-}
+enum _DownloadPhase { idle, downloading, completed, failed }
 
 class _UpdateSheetContent extends StatefulWidget {
   final String changelog;
@@ -360,13 +362,15 @@ class _UpdateSheetContentState extends State<_UpdateSheetContent> {
       if (!mounted) return;
       setState(() {
         _phase = _DownloadPhase.failed;
-        _errorMessage = 'Download failed. You can open the release page instead.';
+        _errorMessage =
+            'Download failed. You can open the release page instead.';
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _phase = _DownloadPhase.failed;
-        _errorMessage = 'Download failed. You can open the release page instead.';
+        _errorMessage =
+            'Download failed. You can open the release page instead.';
       });
     }
   }
@@ -441,7 +445,9 @@ class _UpdateSheetContentState extends State<_UpdateSheetContent> {
         await Process.start(path, [], mode: ProcessStartMode.detached);
       } else if (Platform.isLinux) {
         await Process.run('chmod', ['+x', path]);
-        await Process.start('xdg-open', [path], mode: ProcessStartMode.detached);
+        await Process.start('xdg-open', [
+          path,
+        ], mode: ProcessStartMode.detached);
       } else if (Platform.isMacOS) {
         await Process.start('open', [path], mode: ProcessStartMode.detached);
       } else {
@@ -464,10 +470,17 @@ class _UpdateSheetContentState extends State<_UpdateSheetContent> {
     final versionTag = widget.latestVersion?.isNotEmpty == true
         ? 'v${widget.latestVersion}'
         : (widget.name.isNotEmpty ? widget.name : 'New Release');
-    final releaseSubtitle =
-        widget.name.isNotEmpty && widget.name != versionTag
-            ? widget.name
-            : 'New version available';
+    final lowerVersion = '$versionTag ${widget.name}'.toLowerCase();
+    final channelLabel = lowerVersion.contains('alpha')
+        ? 'Alpha'
+        : lowerVersion.contains('beta')
+        ? 'Beta'
+        : lowerVersion.contains('rc')
+        ? 'RC'
+        : 'Stable';
+    final releaseSubtitle = widget.name.isNotEmpty && widget.name != versionTag
+        ? '${widget.name} · $channelLabel Release'
+        : '$channelLabel Release';
     final cleanChangelog = widget.changelog.trim().isNotEmpty
         ? widget.changelog.trim()
         : 'Performance improvements and bug fixes.';
@@ -491,12 +504,50 @@ class _UpdateSheetContentState extends State<_UpdateSheetContent> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: Image.asset(
-                  'assets/images/icon.jpg',
-                  fit: BoxFit.cover,
-                ),
+                child: Image.asset('assets/images/icon.jpg', fit: BoxFit.cover),
               ),
-              title: 'Update Available',
+              titleWidget: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      'AzyX $versionTag',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15.5,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: (channelLabel == 'Stable'
+                              ? cs.primary
+                              : cs.tertiary)
+                          .withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      channelLabel.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                        color: channelLabel == 'Stable'
+                            ? cs.primary
+                            : cs.tertiary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               subtitle: releaseSubtitle,
               trailing: IconButton(
                 tooltip: 'Open on GitHub',
@@ -691,8 +742,8 @@ class _UpdateSheetContentState extends State<_UpdateSheetContent> {
                               _phase == _DownloadPhase.completed
                                   ? Icons.check_circle_rounded
                                   : (_phase == _DownloadPhase.failed
-                                      ? Icons.error_outline_rounded
-                                      : Icons.downloading_rounded),
+                                        ? Icons.error_outline_rounded
+                                        : Icons.downloading_rounded),
                               size: 18,
                               color: _phase == _DownloadPhase.failed
                                   ? cs.error
@@ -703,11 +754,11 @@ class _UpdateSheetContentState extends State<_UpdateSheetContent> {
                               child: Text(
                                 _phase == _DownloadPhase.completed
                                     ? (widget.isPreview
-                                        ? 'Downloaded (Test Mode — install skipped)'
-                                        : 'Ready to install')
+                                          ? 'Downloaded (Test Mode — install skipped)'
+                                          : 'Ready to install')
                                     : (_phase == _DownloadPhase.failed
-                                        ? (_errorMessage ?? 'Download failed')
-                                        : 'Downloading update...'),
+                                          ? (_errorMessage ?? 'Download failed')
+                                          : 'Downloading update...'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -737,8 +788,9 @@ class _UpdateSheetContentState extends State<_UpdateSheetContent> {
                             child: LinearProgressIndicator(
                               value: _totalBytes > 0 ? _progress : null,
                               minHeight: 6,
-                              backgroundColor:
-                                  cs.onSurface.withValues(alpha: 0.1),
+                              backgroundColor: cs.onSurface.withValues(
+                                alpha: 0.1,
+                              ),
                               valueColor: AlwaysStoppedAnimation(cs.primary),
                             ),
                           ),

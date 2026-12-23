@@ -21,6 +21,7 @@ import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
 import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:azyx/core/icons/icons_broken.dart';
 import 'package:azyx/main.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:azyx/utils/update_notifier.dart';
 import 'package:get/get.dart';
@@ -316,7 +317,10 @@ class _SettingScreenState extends State<SettingScreen> {
         icon: Icons.system_update_outlined,
         iconColor: (theme) => theme.colorScheme.primary,
         onTap: (ctx) {
-          UpdateNotifier.checkUpdate(showFeedback: true);
+          UpdateNotifier.checkUpdate(
+            showFeedback: true,
+            forceShow: kDebugMode,
+          );
         },
       ),
     ];
