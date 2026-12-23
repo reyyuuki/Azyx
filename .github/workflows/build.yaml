@@ -279,6 +279,7 @@ jobs:
           echo "$innoPath" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Setup .env File
+        shell: pwsh
         env:
           CLIENT_ID: ${{ secrets.CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
@@ -288,13 +289,16 @@ jobs:
           SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
           REDIRECT_URL: ${{ secrets.REDIRECT_URL }}
         run: |
-          echo "CLIENT_ID=$CLIENT_ID" > .env
-          echo "CLIENT_SECRET=$CLIENT_SECRET" >> .env
-          echo "MAL_CLIENT_ID=$MAL_CLIENT_ID" >> .env
-          echo "MAL_CLIENT_SECRET=$MAL_CLIENT_SECRET" >> .env
-          echo "SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID" >> .env
-          echo "SIMKL_CLIENT_SECRET=$SIMKL_CLIENT_SECRET" >> .env
-          echo "REDIRECT_URL=$REDIRECT_URL" >> .env
+          $lines = @(
+            "CLIENT_ID=$env:CLIENT_ID"
+            "CLIENT_SECRET=$env:CLIENT_SECRET"
+            "MAL_CLIENT_ID=$env:MAL_CLIENT_ID"
+            "MAL_CLIENT_SECRET=$env:MAL_CLIENT_SECRET"
+            "SIMKL_CLIENT_ID=$env:SIMKL_CLIENT_ID"
+            "SIMKL_CLIENT_SECRET=$env:SIMKL_CLIENT_SECRET"
+            "REDIRECT_URL=$env:REDIRECT_URL"
+          ) -join "`n"
+          [System.IO.File]::WriteAllText((Join-Path $PWD ".env"), "$lines`n", [System.Text.UTF8Encoding]::new($false))
         
       - name: Get Dependencies
         run: flutter pub get

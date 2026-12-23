@@ -128,8 +128,12 @@ void main(List<String> args) async {
       await Database().init();
       await Hive.initFlutter();
       await Hive.openBox("offline-data");
-      await AzyxLogger.init();
-      await dotenv.load(fileName: ".env");
+      try {
+        await AzyxLogger.init();
+      } catch (_) {}
+      try {
+        await dotenv.load(fileName: ".env");
+      } catch (_) {}
       initializeDateFormatting();
       Get.put(UpdateNotifier());
       Get.put(AnilistService());
