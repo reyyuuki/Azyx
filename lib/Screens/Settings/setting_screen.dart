@@ -15,6 +15,7 @@ import 'package:azyx/Screens/Settings/sub_settings/settings_logs.dart';
 import 'package:azyx/Extensions/plugin_manager.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_bottom_sheet.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_dialog.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_expressive_tile.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
 import 'package:azyx/Widgets/common/azyx_titlebar.dart';
@@ -171,7 +172,7 @@ class _SettingScreenState extends State<SettingScreen> {
         title: "Discord Rich Presence",
         subtitle: "Connect Discord & customize anime/manga activity status",
         icon: Icons.discord,
-        iconColor: (theme) => const Color(0xFF5865F2),
+        iconColor: (theme) => theme.colorScheme.secondary,
         onTap: (ctx) {
           Navigator.push(
             ctx,
@@ -730,25 +731,23 @@ class _SettingScreenState extends State<SettingScreen> {
 
                 return [
                   _buildSectionHeader(context, sectionTitle),
-                  _buildGroupedCard(
-                    context,
+                  AzyxExpressiveGroup(
+                    margin: const EdgeInsets.symmetric(horizontal: 14),
                     children: List.generate(items.length, (index) {
                       final item = items[index];
+                      final isFirst = index == 0;
                       final isLast = index == items.length - 1;
 
-                      return Column(
-                        children: [
-                          _buildSettingTile(
-                            context,
-                            title: item.title,
-                            subtitle: item.subtitle,
-                            icon: item.icon,
-                            iconColor: item.iconColor(theme),
-                            textColor: item.textColor?.call(theme),
-                            onTap: () => item.onTap(context),
-                          ),
-                          if (!isLast) _buildDivider(context),
-                        ],
+                      return _buildSettingTile(
+                        context,
+                        title: item.title,
+                        subtitle: item.subtitle,
+                        icon: item.icon,
+                        iconColor: item.iconColor(theme),
+                        textColor: item.textColor?.call(theme),
+                        isFirst: isFirst,
+                        isLast: isLast,
+                        onTap: () => item.onTap(context),
                       );
                     }),
                   ),
@@ -773,32 +772,6 @@ class _SettingScreenState extends State<SettingScreen> {
     );
   }
 
-  Widget _buildGroupedCard(
-    BuildContext context, {
-    required List<Widget> children,
-  }) {
-    final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.35),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.colorScheme.outline.withOpacity(0.08)),
-      ),
-      child: Column(children: children),
-    );
-  }
-
-  Widget _buildDivider(BuildContext context) {
-    final theme = Theme.of(context);
-    return Divider(
-      height: 1,
-      indent: 48,
-      endIndent: 14,
-      color: theme.colorScheme.outline.withOpacity(0.1),
-    );
-  }
-
   Widget _buildSettingTile(
     BuildContext context, {
     required String title,
@@ -806,52 +779,31 @@ class _SettingScreenState extends State<SettingScreen> {
     required IconData icon,
     required Color iconColor,
     Color? textColor,
+    bool isFirst = false,
+    bool isLast = false,
     required VoidCallback onTap,
   }) {
     final theme = Theme.of(context);
-    return InkWell(
+    final cs = theme.colorScheme;
+    return AzyxExpressiveTile(
+      isFirst: isFirst,
+      isLast: isLast,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: iconColor.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(icon, size: 18, color: iconColor),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AzyXText(
-                    text: title,
-                    fontVariant: FontVariant.bold,
-                    fontSize: 14,
-                    color: textColor ?? theme.colorScheme.onSurface,
-                  ),
-                  const SizedBox(height: 2),
-                  AzyXText(
-                    text: subtitle,
-                    fontSize: 11,
-                    color: theme.colorScheme.onSurfaceVariant,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
-            ),
-          ],
-        ),
+      accentColor: iconColor,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      leading: AzyxExpressiveIconBadge(
+        icon: icon,
+        color: iconColor,
+        size: 38,
+        iconSize: 19,
+      ),
+      title: title,
+      titleColor: textColor,
+      subtitle: subtitle,
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        size: 20,
+        color: cs.onSurfaceVariant.withValues(alpha: 0.65),
       ),
     );
   }

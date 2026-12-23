@@ -1,4 +1,5 @@
 import 'package:azyx/Controllers/settings_controller.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_expressive_tile.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
 import 'package:azyx/Widgets/common/custom_app_bar.dart';
@@ -142,8 +143,8 @@ class SubtitleSettingsPage extends StatelessWidget {
               }),
             ),
             _buildSectionHeader(context, 'TYPOGRAPHY & LAYOUT'),
-            _buildGroupedCard(
-              context,
+            AzyxExpressiveGroup(
+              margin: const EdgeInsets.symmetric(horizontal: 14),
               children: [
                 _buildSliderTile(
                   context,
@@ -154,11 +155,11 @@ class SubtitleSettingsPage extends StatelessWidget {
                   min: 12,
                   max: 32,
                   divisions: 20,
+                  isFirst: true,
                   valueGetter: () => settingsController.subtitleFontSize.value,
                   labelBuilder: (v) => '${v.round()} px',
                   onChanged: settingsController.setSubtitleFontSize,
                 ),
-                _buildDivider(context),
                 _buildSliderTile(
                   context,
                   title: 'Outline Thickness',
@@ -173,7 +174,6 @@ class SubtitleSettingsPage extends StatelessWidget {
                   labelBuilder: (v) => v.toStringAsFixed(1),
                   onChanged: settingsController.setSubtitleOutlineWidth,
                 ),
-                _buildDivider(context),
                 _buildSliderTile(
                   context,
                   title: 'Bottom Margin',
@@ -183,6 +183,7 @@ class SubtitleSettingsPage extends StatelessWidget {
                   min: 8,
                   max: 80,
                   divisions: 18,
+                  isLast: true,
                   valueGetter: () =>
                       settingsController.subtitleBottomMargin.value,
                   labelBuilder: (v) => '${v.round()} px',
@@ -191,20 +192,20 @@ class SubtitleSettingsPage extends StatelessWidget {
               ],
             ),
             _buildSectionHeader(context, 'COLORS & OPACITY'),
-            _buildGroupedCard(
-              context,
+            AzyxExpressiveGroup(
+              margin: const EdgeInsets.symmetric(horizontal: 14),
               children: [
                 _buildColorPickerTile(
                   context,
                   title: 'Text Color',
                   icon: Icons.text_fields_rounded,
                   iconColor: cs.primary,
+                  isFirst: true,
                   selectedGetter: () =>
                       settingsController.subtitleTextColor.value,
                   options: const ['White', 'Yellow', 'Cyan', 'Green', 'Pink'],
                   onSelected: settingsController.setSubtitleTextColor,
                 ),
-                _buildDivider(context),
                 _buildColorPickerTile(
                   context,
                   title: 'Background Color',
@@ -215,7 +216,6 @@ class SubtitleSettingsPage extends StatelessWidget {
                   options: const ['Black', 'Transparent', 'White'],
                   onSelected: settingsController.setSubtitleBgColor,
                 ),
-                _buildDivider(context),
                 _buildSliderTile(
                   context,
                   title: 'Background Opacity',
@@ -230,7 +230,6 @@ class SubtitleSettingsPage extends StatelessWidget {
                   labelBuilder: (v) => '${(v * 100).round()}%',
                   onChanged: settingsController.setSubtitleBgOpacity,
                 ),
-                _buildDivider(context),
                 _buildSliderTile(
                   context,
                   title: 'Subtitle Opacity',
@@ -240,6 +239,7 @@ class SubtitleSettingsPage extends StatelessWidget {
                   min: 0.2,
                   max: 1.0,
                   divisions: 8,
+                  isLast: true,
                   valueGetter: () => settingsController.subtitleOpacity.value,
                   labelBuilder: (v) => '${(v * 100).round()}%',
                   onChanged: settingsController.setSubtitleOpacity,
@@ -278,35 +278,6 @@ class SubtitleSettingsPage extends StatelessWidget {
     );
   }
 
-  Widget _buildGroupedCard(
-    BuildContext context, {
-    required List<Widget> children,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.2),
-          width: 0.6,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: children),
-    );
-  }
-
-  Widget _buildDivider(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 0.5,
-      indent: 62,
-      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2),
-    );
-  }
-
   Widget _buildSliderTile(
     BuildContext context, {
     required String title,
@@ -319,22 +290,23 @@ class SubtitleSettingsPage extends StatelessWidget {
     required double Function() valueGetter,
     required String Function(double) labelBuilder,
     required ValueChanged<double> onChanged,
+    bool isFirst = false,
+    bool isLast = false,
   }) {
     final cs = Theme.of(context).colorScheme;
-    return Padding(
+    return AzyxExpressiveTile(
+      isFirst: isFirst,
+      isLast: isLast,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
       child: Column(
         children: [
           Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, color: iconColor, size: 19),
+              AzyxExpressiveIconBadge(
+                icon: icon,
+                color: iconColor,
+                size: 38,
+                iconSize: 19,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -414,23 +386,24 @@ class SubtitleSettingsPage extends StatelessWidget {
     required String Function() selectedGetter,
     required List<String> options,
     required ValueChanged<String> onSelected,
+    bool isFirst = false,
+    bool isLast = false,
   }) {
     final cs = Theme.of(context).colorScheme;
-    return Padding(
+    return AzyxExpressiveTile(
+      isFirst: isFirst,
+      isLast: isLast,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, color: iconColor, size: 19),
+              AzyxExpressiveIconBadge(
+                icon: icon,
+                color: iconColor,
+                size: 38,
+                iconSize: 19,
               ),
               const SizedBox(width: 14),
               AzyXText(

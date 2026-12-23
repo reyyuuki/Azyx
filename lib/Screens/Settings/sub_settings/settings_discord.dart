@@ -3,6 +3,7 @@ import 'package:azyx/Controllers/discord/discord_rpc.dart';
 import 'package:azyx/Database/keys/data_keys.dart';
 import 'package:azyx/Database/kv_helper.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_dialog.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_expressive_tile.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_gradient_container.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
@@ -73,8 +74,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                   const SizedBox(height: 18),
                   _buildSectionLabel(cs, 'GENERAL & PRIVACY'),
                   const SizedBox(height: 8),
-                  _buildCardContainer(
-                    cs,
+                  AzyxExpressiveGroup(
                     children: [
                       Obx(
                         () => _buildSwitchTile(
@@ -83,10 +83,10 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                           title: 'Enable Discord RPC',
                           subtitle: 'Broadcast your anime & manga activity',
                           value: rpc.isEnabled,
+                          isFirst: true,
                           onChanged: (val) => rpc.setEnabled(val),
                         ),
                       ),
-                      _divider(cs),
                       _buildSwitchTile(
                         cs: cs,
                         icon: Icons.explicit_rounded,
@@ -101,7 +101,6 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                           });
                         },
                       ),
-                      _divider(cs),
                       _buildSwitchTile(
                         cs: cs,
                         icon: Icons.timer_outlined,
@@ -109,6 +108,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                         subtitle:
                             'Display playback or reading progress timers',
                         value: showTimestamps,
+                        isLast: true,
                         onChanged: (val) {
                           setState(() {
                             showTimestamps = val;
@@ -121,14 +121,14 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                   const SizedBox(height: 18),
                   _buildSectionLabel(cs, 'ACTIVITY PHRASING'),
                   const SizedBox(height: 8),
-                  _buildCardContainer(
-                    cs,
+                  AzyxExpressiveGroup(
                     children: [
                       _buildActionTile(
                         cs: cs,
                         icon: Icons.movie_creation_outlined,
                         title: 'Watching Anime',
                         subtitle: animeWatching,
+                        isFirst: true,
                         onTap: () => _showEditDialog(
                           title: 'Watching Anime Format',
                           currentVal: animeWatching,
@@ -142,7 +142,6 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                           },
                         ),
                       ),
-                      _divider(cs),
                       _buildActionTile(
                         cs: cs,
                         icon: Icons.info_outline_rounded,
@@ -161,7 +160,6 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                           },
                         ),
                       ),
-                      _divider(cs),
                       _buildActionTile(
                         cs: cs,
                         icon: Icons.menu_book_outlined,
@@ -180,7 +178,6 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                           },
                         ),
                       ),
-                      _divider(cs),
                       _buildActionTile(
                         cs: cs,
                         icon: Icons.book_outlined,
@@ -199,12 +196,12 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                           },
                         ),
                       ),
-                      _divider(cs),
                       _buildActionTile(
                         cs: cs,
                         icon: Icons.explore_outlined,
                         title: 'Idle / Browsing',
                         subtitle: idleFormat,
+                        isLast: true,
                         onTap: () => _showEditDialog(
                           title: 'Idle Format',
                           currentVal: idleFormat,
@@ -223,14 +220,15 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                   const SizedBox(height: 18),
                   _buildSectionLabel(cs, 'APPLICATION'),
                   const SizedBox(height: 8),
-                  _buildCardContainer(
-                    cs,
+                  AzyxExpressiveGroup(
                     children: [
                       _buildActionTile(
                         cs: cs,
                         icon: Icons.badge_outlined,
                         title: 'Discord Application ID',
                         subtitle: rpc.applicationId,
+                        isFirst: true,
+                        isLast: true,
                         onTap: () => _showEditDialog(
                           title: 'Custom Discord Application ID',
                           currentVal: rpc.applicationId,
@@ -389,30 +387,6 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
     );
   }
 
-  Widget _buildCardContainer(
-    ColorScheme cs, {
-    required List<Widget> children,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.18),
-        ),
-      ),
-      child: Column(children: children),
-    );
-  }
-
-  Widget _divider(ColorScheme cs) {
-    return Divider(
-      height: 1,
-      indent: 52,
-      color: cs.outlineVariant.withValues(alpha: 0.15),
-    );
-  }
-
   Widget _buildSwitchTile({
     required ColorScheme cs,
     required IconData icon,
@@ -420,19 +394,25 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
     required String subtitle,
     required bool value,
     required ValueChanged<bool> onChanged,
+    bool isFirst = false,
+    bool isLast = false,
   }) {
-    return SwitchListTile(
-      secondary: Icon(icon, color: cs.primary, size: 22),
-      title: Text(
-        title,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    return AzyxExpressiveTile(
+      isFirst: isFirst,
+      isLast: isLast,
+      onTap: () => onChanged(!value),
+      leading: AzyxExpressiveIconBadge(
+        icon: icon,
+        color: cs.primary,
+        size: 36,
+        iconSize: 18,
       ),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+      title: title,
+      subtitle: subtitle,
+      trailing: Switch(
+        value: value,
+        onChanged: onChanged,
       ),
-      value: value,
-      onChanged: onChanged,
     );
   }
 
@@ -442,24 +422,25 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
     required String title,
     required String subtitle,
     required VoidCallback onTap,
+    bool isFirst = false,
+    bool isLast = false,
   }) {
-    return ListTile(
-      leading: Icon(icon, color: cs.primary, size: 22),
-      title: Text(
-        title,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    return AzyxExpressiveTile(
+      isFirst: isFirst,
+      isLast: isLast,
+      onTap: onTap,
+      leading: AzyxExpressiveIconBadge(
+        icon: icon,
+        color: cs.primary,
+        size: 36,
+        iconSize: 18,
       ),
-      subtitle: Text(
-        subtitle,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-      ),
+      title: title,
+      subtitle: subtitle,
       trailing: Icon(
         Icons.chevron_right_rounded,
         color: cs.onSurfaceVariant,
       ),
-      onTap: onTap,
     );
   }
 

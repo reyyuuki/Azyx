@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:azyx/Controllers/anilist_auth.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_expressive_tile.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
 import 'package:azyx/Widgets/common/slider_bar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -253,41 +254,12 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
     );
   }
 
-  Widget _buildGroupedCard(ColorScheme cs, List<Widget> children) {
-    return Container(
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.32),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.2),
-          width: 0.8,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
-    );
-  }
-
-  Widget _buildDivider(ColorScheme cs) {
-    return Divider(
-      height: 1,
-      thickness: 0.8,
-      indent: 56,
-      color: cs.outlineVariant.withValues(alpha: 0.16),
-    );
-  }
-
   Widget _buildIconBadge(IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(7),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Icon(icon, size: 18, color: color),
+    return AzyxExpressiveIconBadge(
+      icon: icon,
+      color: color,
+      size: 34,
+      iconSize: 18,
     );
   }
 
@@ -299,40 +271,19 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
     required Color iconColor,
     required Widget trailing,
     VoidCallback? onTap,
+    bool isFirst = false,
+    bool isLast = false,
   }) {
-    final content = Padding(
+    return AzyxExpressiveTile(
+      isFirst: isFirst,
+      isLast: isLast,
+      onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          _buildIconBadge(icon, iconColor),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AzyXText(
-                  text: title,
-                  fontVariant: FontVariant.bold,
-                  fontSize: 14,
-                  color: cs.onSurface,
-                ),
-                const SizedBox(height: 2),
-                AzyXText(
-                  text: subtitle,
-                  fontSize: 11,
-                  color: cs.onSurfaceVariant,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          trailing,
-        ],
-      ),
+      leading: _buildIconBadge(icon, iconColor),
+      title: title,
+      subtitle: subtitle,
+      trailing: trailing,
     );
-    if (onTap == null) return content;
-    return InkWell(onTap: onTap, child: content);
   }
 
   Widget _buildCircleAction(
@@ -478,87 +429,94 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildSectionHeader(cs, 'STATUS'),
-                  _buildGroupedCard(cs, [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _statusKeys.map((key) {
-                          final selected = _status == key;
-                          return Material(
-                            color: selected
-                                ? cs.primary
-                                : cs.surfaceContainerHighest.withValues(
-                                    alpha: 0.45,
-                                  ),
-                            borderRadius: BorderRadius.circular(12),
-                            child: InkWell(
+                  AzyxExpressiveGroup(
+                    children: [
+                      AzyxExpressiveTile(
+                        isFirst: true,
+                        isLast: true,
+                        padding: const EdgeInsets.all(12),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: _statusKeys.map((key) {
+                            final selected = _status == key;
+                            return Material(
+                              color: selected
+                                  ? cs.primary
+                                  : cs.surfaceContainerHighest.withValues(
+                                      alpha: 0.45,
+                                    ),
                               borderRadius: BorderRadius.circular(12),
-                              onTap: () {
-                                setState(() {
-                                  _status = key;
-                                  if (key == 'CURRENT' && _startedAt == null) {
-                                    _startedAt = DateTime.now();
-                                  } else if (key == 'COMPLETED') {
-                                    _startedAt ??= DateTime.now();
-                                    _completedAt ??= DateTime.now();
-                                    if (widget.totalCount > 0) {
-                                      _progress = widget.totalCount;
-                                      _progressController.text = _progress
-                                          .toString();
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () {
+                                  setState(() {
+                                    _status = key;
+                                    if (key == 'CURRENT' &&
+                                        _startedAt == null) {
+                                      _startedAt = DateTime.now();
+                                    } else if (key == 'COMPLETED') {
+                                      _startedAt ??= DateTime.now();
+                                      _completedAt ??= DateTime.now();
+                                      if (widget.totalCount > 0) {
+                                        _progress = widget.totalCount;
+                                        _progressController.text = _progress
+                                            .toString();
+                                      }
                                     }
-                                  }
-                                });
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: selected
-                                        ? cs.primary
-                                        : cs.outlineVariant.withValues(
-                                            alpha: 0.2,
-                                          ),
-                                    width: 0.8,
+                                  });
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
                                   ),
-                                ),
-                                child: Text(
-                                  _statusLabel(key),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: selected
-                                        ? cs.onPrimary
-                                        : cs.onSurface,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: selected
+                                          ? cs.primary
+                                          : cs.outlineVariant.withValues(
+                                              alpha: 0.2,
+                                            ),
+                                      width: 0.8,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _statusLabel(key),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: selected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: selected
+                                          ? cs.onPrimary
+                                          : cs.onSurface,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        }).toList(),
+                            );
+                          }).toList(),
+                        ),
                       ),
-                    ),
-                  ]),
+                    ],
+                  ),
                   _buildSectionHeader(cs, 'PROGRESS & RATING'),
-                  _buildGroupedCard(cs, [
-                    _buildSettingTile(
-                      cs,
-                      title: widget.isManga
-                          ? 'Chapters Read'
-                          : 'Episodes Watched',
-                      subtitle: widget.totalCount > 0
-                          ? 'Tap Max to mark all ${widget.totalCount}'
-                          : 'Track your current progress',
-                      icon: Icons.playlist_play_rounded,
-                      iconColor: cs.primary,
-                      trailing: Row(
+                  AzyxExpressiveGroup(
+                    children: [
+                      _buildSettingTile(
+                        cs,
+                        title: widget.isManga
+                            ? 'Chapters Read'
+                            : 'Episodes Watched',
+                        subtitle: widget.totalCount > 0
+                            ? 'Tap Max to mark all ${widget.totalCount}'
+                            : 'Track your current progress',
+                        icon: Icons.playlist_play_rounded,
+                        iconColor: cs.primary,
+                        isFirst: true,
+                        trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _buildCircleAction(
@@ -634,8 +592,8 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                         ],
                       ),
                     ),
-                    _buildDivider(cs),
-                    Padding(
+                    AzyxExpressiveTile(
+                      isLast: true,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 12,
@@ -704,87 +662,91 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                         ],
                       ),
                     ),
-                  ]),
+                  ],
+                  ),
                   _buildSectionHeader(cs, 'DATES & PREFERENCES'),
-                  _buildGroupedCard(cs, [
-                    _buildSettingTile(
-                      cs,
-                      title: 'Start Date',
-                      subtitle: 'When you started',
-                      icon: Icons.event_available_rounded,
-                      iconColor: cs.primary,
-                      onTap: () => _pickDate(true),
-                      trailing: _DatePill(
-                        value: _formatDate(_startedAt),
-                        onClear: _startedAt != null
-                            ? () => setState(() => _startedAt = null)
-                            : null,
+                  AzyxExpressiveGroup(
+                    children: [
+                      _buildSettingTile(
+                        cs,
+                        title: 'Start Date',
+                        subtitle: 'When you started',
+                        icon: Icons.event_available_rounded,
+                        iconColor: cs.primary,
+                        isFirst: true,
+                        onTap: () => _pickDate(true),
+                        trailing: _DatePill(
+                          value: _formatDate(_startedAt),
+                          onClear: _startedAt != null
+                              ? () => setState(() => _startedAt = null)
+                              : null,
+                        ),
                       ),
-                    ),
-                    _buildDivider(cs),
-                    _buildSettingTile(
-                      cs,
-                      title: 'Finish Date',
-                      subtitle: 'When you completed',
-                      icon: Icons.event_rounded,
-                      iconColor: cs.tertiary,
-                      onTap: () => _pickDate(false),
-                      trailing: _DatePill(
-                        value: _formatDate(_completedAt),
-                        onClear: _completedAt != null
-                            ? () => setState(() => _completedAt = null)
-                            : null,
+                      _buildSettingTile(
+                        cs,
+                        title: 'Finish Date',
+                        subtitle: 'When you completed',
+                        icon: Icons.event_rounded,
+                        iconColor: cs.tertiary,
+                        onTap: () => _pickDate(false),
+                        trailing: _DatePill(
+                          value: _formatDate(_completedAt),
+                          onClear: _completedAt != null
+                              ? () => setState(() => _completedAt = null)
+                              : null,
+                        ),
                       ),
-                    ),
-                    _buildDivider(cs),
-                    _buildSettingTile(
-                      cs,
-                      title: repeatLabel,
-                      subtitle: 'Total times completed',
-                      icon: Icons.repeat_rounded,
-                      iconColor: cs.secondary,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildCircleAction(
-                            cs,
-                            Icons.remove_rounded,
-                            _repeat > 0
-                                ? () => setState(() => _repeat--)
-                                : null,
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: Text(
-                              '$_repeat',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: cs.onSurface,
+                      _buildSettingTile(
+                        cs,
+                        title: repeatLabel,
+                        subtitle: 'Total times completed',
+                        icon: Icons.repeat_rounded,
+                        iconColor: cs.secondary,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildCircleAction(
+                              cs,
+                              Icons.remove_rounded,
+                              _repeat > 0
+                                  ? () => setState(() => _repeat--)
+                                  : null,
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              child: Text(
+                                '$_repeat',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: cs.onSurface,
+                                ),
                               ),
                             ),
-                          ),
-                          _buildCircleAction(
-                            cs,
-                            Icons.add_rounded,
-                            () => setState(() => _repeat++),
-                          ),
-                        ],
+                            _buildCircleAction(
+                              cs,
+                              Icons.add_rounded,
+                              () => setState(() => _repeat++),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    _buildDivider(cs),
-                    _buildSettingTile(
-                      cs,
-                      title: 'Private Entry',
-                      subtitle: 'Hide from public AniList activity',
-                      icon: Icons.visibility_off_rounded,
-                      iconColor: cs.onSurfaceVariant,
-                      trailing: Switch(
-                        value: _isPrivate,
-                        onChanged: (v) => setState(() => _isPrivate = v),
+                      _buildSettingTile(
+                        cs,
+                        title: 'Private Entry',
+                        subtitle: 'Hide from public AniList activity',
+                        icon: Icons.visibility_off_rounded,
+                        iconColor: cs.onSurfaceVariant,
+                        isLast: true,
+                        trailing: Switch(
+                          value: _isPrivate,
+                          onChanged: (v) => setState(() => _isPrivate = v),
+                        ),
                       ),
-                    ),
-                  ]),
+                    ],
+                  ),
                 ],
               ),
             ),

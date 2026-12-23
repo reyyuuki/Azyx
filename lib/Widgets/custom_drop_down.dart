@@ -1,4 +1,5 @@
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
+import 'package:azyx/Widgets/AzyXWidgets/azyx_expressive_tile.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_text.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -396,115 +397,68 @@ class _SourceBottomSheetContentState extends State<_SourceBottomSheetContent> {
                     controller: widget.scrollController,
                     physics: const BouncingScrollPhysics(),
                     itemCount: filteredList.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    separatorBuilder: (_, __) => const SizedBox(height: 2),
                     itemBuilder: (context, index) {
                       final item = filteredList[index];
                       final itemValue = item.id.toString();
                       final isSelected = widget.currentSource?.id == item.id;
-                      return Material(
-                        color: isSelected
-                            ? colorScheme.primary.withValues(alpha: 0.14)
-                            : colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.32),
-                        borderRadius: BorderRadius.circular(16),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () {
-                            widget.onChanged(itemValue);
-                            Navigator.pop(context);
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 42,
-                                  height: 42,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(12),
-                                    color: isSelected
-                                        ? colorScheme.surface
-                                            .withValues(alpha: 0.65)
-                                        : colorScheme.surfaceContainerHigh,
+                      return AzyxExpressiveTile(
+                        isFirst: index == 0,
+                        isLast: index == filteredList.length - 1,
+                        isSelected: isSelected,
+                        onTap: () {
+                          widget.onChanged(itemValue);
+                          Navigator.pop(context);
+                        },
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        leading: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            color: isSelected
+                                ? colorScheme.surface.withValues(alpha: 0.72)
+                                : colorScheme.surfaceContainerHigh,
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: (item.iconUrl != null &&
+                                    item.iconUrl!.isNotEmpty)
+                                ? CachedNetworkImage(
+                                    imageUrl: item.iconUrl!,
+                                    fit: BoxFit.cover,
+                                    placeholder: (context, url) => Icon(
+                                      Icons.extension_rounded,
+                                      color: colorScheme.onSurfaceVariant,
+                                      size: 20,
+                                    ),
+                                    errorWidget: (context, url, error) => Icon(
+                                      Icons.extension_rounded,
+                                      color: colorScheme.onSurfaceVariant,
+                                      size: 20,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.extension_rounded,
+                                    color: colorScheme.onSurfaceVariant,
+                                    size: 20,
                                   ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: (item.iconUrl != null &&
-                                            item.iconUrl!.isNotEmpty)
-                                        ? CachedNetworkImage(
-                                            imageUrl: item.iconUrl!,
-                                            fit: BoxFit.cover,
-                                            placeholder: (context, url) => Icon(
-                                              Icons.extension_rounded,
-                                              color: colorScheme
-                                                  .onSurfaceVariant,
-                                              size: 20,
-                                            ),
-                                            errorWidget:
-                                                (context, url, error) => Icon(
-                                              Icons.extension_rounded,
-                                              color: colorScheme
-                                                  .onSurfaceVariant,
-                                              size: 20,
-                                            ),
-                                          )
-                                        : Icon(
-                                            Icons.extension_rounded,
-                                            color: colorScheme.onSurfaceVariant,
-                                            size: 20,
-                                          ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        item.name ?? '',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.titleSmall
-                                            ?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                          color: isSelected
-                                              ? colorScheme.onSecondaryContainer
-                                              : colorScheme.onSurface,
-                                        ),
-                                      ),
-                                      if (item.lang != null &&
-                                          item.lang!.isNotEmpty) ...[
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          item.lang!.toUpperCase(),
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                            color: isSelected
-                                                ? colorScheme
-                                                    .onSecondaryContainer
-                                                    .withValues(alpha: 0.78)
-                                                : colorScheme.onSurfaceVariant,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                if (isSelected)
-                                  Icon(
-                                    Icons.check_circle_rounded,
-                                    color: colorScheme.primary,
-                                    size: 22,
-                                  ),
-                              ],
-                            ),
                           ),
                         ),
+                        title: item.name ?? '',
+                        subtitle: (item.lang != null && item.lang!.isNotEmpty)
+                            ? item.lang!.toUpperCase()
+                            : null,
+                        trailing: isSelected
+                            ? Icon(
+                                Icons.check_circle_rounded,
+                                color: colorScheme.primary,
+                                size: 22,
+                              )
+                            : null,
                       );
                     },
                   ),
