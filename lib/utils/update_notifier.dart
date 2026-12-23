@@ -8,6 +8,7 @@ import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
 import 'package:azyx/utils/utils.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:get/get.dart';
 import "package:http/http.dart" as http;
@@ -72,6 +73,9 @@ class UpdateNotifier extends GetxController {
       if (l > c) return true;
       if (l < c) return false;
     }
+    final latestIsPre = latest.contains('-');
+    final currentIsPre = current.contains('-');
+    if (!latestIsPre && currentIsPre) return true;
     return false;
   }
 
@@ -102,6 +106,18 @@ class UpdateNotifier extends GetxController {
     }
 
     if (Platform.isAndroid) {
+      for (final asset in assets) {
+        final lower = asset.name.toLowerCase();
+        if (lower.endsWith('.apk') && lower.contains('arm64')) {
+          return asset;
+        }
+      }
+      for (final asset in assets) {
+        final lower = asset.name.toLowerCase();
+        if (lower.endsWith('.apk') && lower.contains('universal')) {
+          return asset;
+        }
+      }
       return findFirst(['.apk']);
     }
     if (Platform.isWindows) {
@@ -410,7 +426,18 @@ class _UpdateSheetContentState extends State<_UpdateSheetContent> {
     }
 
     try {
-      if (Platform.isWindows) {
+      if (Platform.isAndroid) {
+        final status = await Permission.requestInstallPackages.status;
+        if (!status.isGranted) {
+          final requested = await Permission.requestInstallPackages.request();
+          if (!requested.isGranted) {
+            azyxSnackBar('Allow "Install unknown apps" permission to update');
+            return;
+          }
+        }
+        const channel = MethodChannel('com.azyx.app/installer');
+        await channel.invokeMethod<bool>('installApk', {'path': path});
+      } else if (Platform.isWindows) {
         await Process.start(path, [], mode: ProcessStartMode.detached);
       } else if (Platform.isLinux) {
         await Process.run('chmod', ['+x', path]);
@@ -420,8 +447,9 @@ class _UpdateSheetContentState extends State<_UpdateSheetContent> {
       } else {
         await launchUrl(Uri.file(path), mode: LaunchMode.externalApplication);
       }
-    } catch (_) {
-      await launchUrl(Uri.parse(widget.releaseUrl));
+    } catch (e) {
+      Utils.log('Install update error: $e');
+      azyxSnackBar('Unable to start installer');
     }
   }
 
