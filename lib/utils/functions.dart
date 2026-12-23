@@ -24,20 +24,20 @@ List<CarousaleData> getCarousaleData(
           return CarousaleData(id: '0', image: '', title: '');
         final d = e;
         return CarousaleData(
-          id: d.id!,
-          image: d.image!,
+          id: d.id ?? '0',
+          image: d.image ?? '',
           extraData: d.rating ?? '??',
-          title: d.title!,
+          title: d.title ?? 'Unknown',
           other: d.progress.toString(),
         );
       case CarousaleVarient.regular:
         if (e is! Media) return CarousaleData(id: '0', image: '', title: '');
         final d = e;
         return CarousaleData(
-          id: d.id!,
-          image: d.image!,
-          extraData: d.rating!,
-          title: d.title!,
+          id: d.id ?? '0',
+          image: d.image ?? '',
+          extraData: d.rating ?? '0.0',
+          title: d.title ?? 'Unknown',
           other: d.status.toString(),
         );
       case CarousaleVarient.other:
@@ -45,10 +45,10 @@ List<CarousaleData> getCarousaleData(
           return CarousaleData(id: '0', image: '', title: '');
         final d = e;
         return CarousaleData(
-          id: d.id!,
-          image: d.image!,
-          extraData: d.rating!,
-          title: d.title!,
+          id: d.id ?? '0',
+          image: d.image ?? '',
+          extraData: d.rating ?? '0.0',
+          title: d.title ?? 'Unknown',
           other: d.progress.toString(),
         );
     }
