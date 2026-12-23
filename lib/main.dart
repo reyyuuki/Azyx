@@ -126,8 +126,10 @@ void main(List<String> args) async {
         } catch (_) {}
       }
       await Database().init();
-      await Hive.initFlutter();
-      await Hive.openBox("offline-data");
+      try {
+        await Hive.initFlutter();
+        await Hive.openBox("offline-data");
+      } catch (_) {}
       try {
         await AzyxLogger.init();
       } catch (_) {}
