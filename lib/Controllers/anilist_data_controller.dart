@@ -368,13 +368,20 @@ class AnilistDataController extends GetxController {
           }
         }
       }
+      isFavourite
     }
   }
   ''';
     try {
+      final token = AuthKeys.anilistToken.get<String>('');
+      final headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        if (token.isNotEmpty) "Authorization": "Bearer $token",
+      };
       final response = await http.post(
         Uri.parse(graphqlEndpoint),
-        headers: {"Content-Type": "application/json"},
+        headers: headers,
         body: json.encode({
           "query": query,
           "variables": {"id": mangaId},

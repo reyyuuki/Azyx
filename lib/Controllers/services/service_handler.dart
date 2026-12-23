@@ -10,6 +10,7 @@ import 'package:azyx/Database/kv_helper.dart';
 import 'package:azyx/Models/anilist_user_data.dart';
 import 'package:azyx/Models/media.dart';
 import 'package:azyx/Database/isar_models/anime_details_data.dart';
+import 'package:azyx/Database/isar_models/episode_class.dart';
 import 'package:azyx/Models/params.dart';
 import 'package:azyx/Models/user_media.dart';
 import 'package:flutter/widgets.dart';
@@ -97,8 +98,79 @@ class ServiceHandler extends GetxController {
     }
   }
   Future<void> fetchHomePage() => service.fetchhomeData();
+  final Map<String, AnilistMediaData> _detailsCache = {};
+  final Map<String, List<Chapter>> _chaptersCache = {};
+  final Map<String, String> _chapterTitleCache = {};
+  final Map<String, List<Episode>> _episodesCache = {};
+  final Map<String, String> _episodeTitleCache = {};
+
+  String _detailsKey(String id, bool isManga, [ServicesType? type]) =>
+      '${(type ?? serviceType.value).name}_${isManga ? 'manga' : 'anime'}_$id';
+
   Future<AnilistMediaData> fetchAnimeDetails(FetchDetailsParams params) async {
-    return service.fetchDetails(params);
+    final key = _detailsKey(params.id, params.isManga);
+    final cached = _detailsCache[key];
+    if (cached != null) return cached;
+    final data = await service.fetchDetails(params);
+    _detailsCache[key] = data;
+    return data;
+  }
+
+  void updateCachedFavourite(
+    String id, {
+    required bool isManga,
+    required bool isFavourite,
+  }) {
+    for (final type in ServicesType.values) {
+      final entry = _detailsCache[_detailsKey(id, isManga, type)];
+      if (entry != null) {
+        entry.isFavourite = isFavourite;
+      }
+    }
+  }
+
+  List<Chapter>? getCachedChapters(String? sourceId, String mediaId) {
+    if (sourceId == null || sourceId.isEmpty) return null;
+    return _chaptersCache['${sourceId}_$mediaId'];
+  }
+
+  String? getCachedChapterTitle(String? sourceId, String mediaId) {
+    if (sourceId == null || sourceId.isEmpty) return null;
+    return _chapterTitleCache['${sourceId}_$mediaId'];
+  }
+
+  void cacheChapters(
+    String? sourceId,
+    String mediaId,
+    List<Chapter> chapters,
+    String mappedTitle,
+  ) {
+    if (sourceId == null || sourceId.isEmpty || chapters.isEmpty) return;
+    final key = '${sourceId}_$mediaId';
+    _chaptersCache[key] = List<Chapter>.from(chapters);
+    _chapterTitleCache[key] = mappedTitle;
+  }
+
+  List<Episode>? getCachedEpisodes(String? sourceId, String mediaId) {
+    if (sourceId == null || sourceId.isEmpty) return null;
+    return _episodesCache['${sourceId}_$mediaId'];
+  }
+
+  String? getCachedEpisodeTitle(String? sourceId, String mediaId) {
+    if (sourceId == null || sourceId.isEmpty) return null;
+    return _episodeTitleCache['${sourceId}_$mediaId'];
+  }
+
+  void cacheEpisodes(
+    String? sourceId,
+    String mediaId,
+    List<Episode> episodes,
+    String mappedTitle,
+  ) {
+    if (sourceId == null || sourceId.isEmpty || episodes.isEmpty) return;
+    final key = '${sourceId}_$mediaId';
+    _episodesCache[key] = List<Episode>.from(episodes);
+    _episodeTitleCache[key] = mappedTitle;
   }
   Future<List<Media>?> search(SearchParams params) async =>
       service.fetchsearchData(params);

@@ -399,8 +399,14 @@ class AnimeDetailsController extends GetxController {
     final animeId = currentAnimeId;
     if (animeId == null) return;
 
-    if (!serviceHandler.isLoggedIn.value) {
+    final hasAnilistAuth = AuthKeys.anilistToken.get<String>('').isNotEmpty;
+    if (!serviceHandler.isLoggedIn.value && !hasAnilistAuth) {
       showToast('Sign in to $_activeServiceName to favourite this');
+      return;
+    }
+
+    if (!hasAnilistAuth) {
+      showToast('Sign in to AniList to favourite this');
       return;
     }
 
@@ -410,14 +416,17 @@ class AnimeDetailsController extends GetxController {
       isFavourite.value ? 'Added to favourites' : 'Removed from favourites',
     );
 
-    final hasAnilistAuth = AuthKeys.anilistToken.get<String>('').isNotEmpty;
-    if (serviceHandler.serviceType.value == ServicesType.anilist ||
-        hasAnilistAuth) {
-      final success = await serviceHandler.toggleFavourite(animeId);
-      if (!success) {
-        isFavourite.value = previous;
-        showToast('Failed to update favourites');
-      }
+    final success = await serviceHandler.toggleFavourite(animeId);
+    if (!success) {
+      isFavourite.value = previous;
+      showToast('Failed to update favourites');
+    } else {
+      mediaData.value.isFavourite = isFavourite.value;
+      serviceHandler.updateCachedFavourite(
+        animeId.toString(),
+        isManga: false,
+        isFavourite: isFavourite.value,
+      );
     }
   }
 
@@ -516,6 +525,28 @@ class AnimeDetailsController extends GetxController {
     }
     activeSource.value = sourceController.activeSource.value;
 
+    final sourceId = activeSource.value?.id?.toString();
+    final mediaIdStr = mediaData.value.id ?? currentAnimeId.toString();
+    final cachedEpisodes = serviceHandler.getCachedEpisodes(
+      sourceId,
+      mediaIdStr,
+    );
+    if (cachedEpisodes != null && cachedEpisodes.isNotEmpty) {
+      episodesList.assignAll(cachedEpisodes);
+      final cachedTitle = serviceHandler.getCachedEpisodeTitle(
+        sourceId,
+        mediaIdStr,
+      );
+      if (cachedTitle != null && cachedTitle.isNotEmpty) {
+        mappedExtensionTitle.value = cachedTitle;
+      }
+      _initFilters();
+      _applyFilters();
+      isFetchingEpisodes.value = false;
+      extensionError.value = false;
+      return;
+    }
+
     final reqId = _beginSourceRequest();
     isFetchingEpisodes.value = true;
     extensionError.value = false;
@@ -604,6 +635,12 @@ class AnimeDetailsController extends GetxController {
 
       _initFilters();
       _applyFilters();
+      serviceHandler.cacheEpisodes(
+        activeSource.value?.id?.toString(),
+        mediaData.value.id ?? currentAnimeId.toString(),
+        episodesList,
+        mappedExtensionTitle.value,
+      );
     } catch (e) {
       log('_fetchEpisodesForLink error: $e');
       extensionError.value = true;

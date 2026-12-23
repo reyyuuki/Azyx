@@ -85,6 +85,7 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
         FetchDetailsParams(id: id.value, isManga: true),
       );
       mediaData.value = response;
+      _isFavourite.value = response.isFavourite ?? false;
       isLoading.value = false;
       coverImage.value = mediaData.value.coverImage ?? image.value;
     } catch (e) {
@@ -126,6 +127,7 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
       chaptersList.value = widget.allData?.chaptersList ?? [];
       mangaTitle.value = widget.allData?.animeTitle ?? '';
       mediaData.value = offlineMedia;
+      _isFavourite.value = offlineMedia.isFavourite ?? false;
       coverImage.value = offlineMedia.coverImage ?? image.value;
       totalChapters.value = chaptersList.length.toString();
       isLoading.value = false;
@@ -178,6 +180,12 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
         widget.smallMedia?.title ?? title.value,
       );
       totalChapters.value = chaptersList.length.toString();
+      serviceHandler.cacheChapters(
+        sourceController.activeMangaSource.value?.id?.toString(),
+        id.value,
+        chaptersList,
+        mangaTitle.value,
+      );
     } catch (e) {
       log("Error fetching chapters or cancelled: $e");
       _extenstionError.value = true;
@@ -186,7 +194,25 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
     }
   }
 
-  Future<void> loadDetails() async {
+  Future<void> loadDetails({bool forceRefresh = false}) async {
+    final sourceId = sourceController.activeMangaSource.value?.id?.toString();
+    if (!forceRefresh) {
+      final cached = serviceHandler.getCachedChapters(sourceId, id.value);
+      if (cached != null && cached.isNotEmpty) {
+        chaptersList.assignAll(cached);
+        totalChapters.value = cached.length.toString();
+        final cachedTitle = serviceHandler.getCachedChapterTitle(
+          sourceId,
+          id.value,
+        );
+        if (cachedTitle != null && cachedTitle.isNotEmpty) {
+          mangaTitle.value = cachedTitle;
+        }
+        isFetchingChapters.value = false;
+        _extenstionError.value = false;
+        return;
+      }
+    }
     isFetchingChapters.value = true;
     _extenstionError.value = false;
     try {
@@ -198,8 +224,8 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
         synonyms: mediaData.value.synonyms ?? [],
       );
       if (result != null) {
-        await getChapters(result.url!);
         mangaTitle.value = result.title ?? '';
+        await getChapters(result.url!);
       } else {
         _extenstionError.value = true;
         isFetchingChapters.value = false;
@@ -247,6 +273,13 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
     if (!success) {
       _isFavourite.value = previous;
       azyxSnackBar('Failed to update favourites');
+    } else {
+      mediaData.value.isFavourite = _isFavourite.value;
+      serviceHandler.updateCachedFavourite(
+        id.value,
+        isManga: true,
+        isFavourite: _isFavourite.value,
+      );
     }
   }
 
