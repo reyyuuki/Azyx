@@ -166,6 +166,7 @@ jobs:
           fi
 
       - name: Send message to Telegram
+        continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -307,6 +308,7 @@ jobs:
             }'
 
       - name: Send message to Discord
+        continue-on-error: true
         env:
           DISCORD_WEBHOOK_URL: ${{ env.DISCORD_WEBHOOK_URL }}
         run: |
@@ -360,6 +362,7 @@ jobs:
               "$DISCORD_WEBHOOK_URL"
 
       - name: Send Assets to Discord
+        continue-on-error: true
         run: |
           MESSAGE="${{ env.LATEST_TAG }} Released
             🔹 ${{ env.apk_arm64_message }} | **APK (arm64)**
