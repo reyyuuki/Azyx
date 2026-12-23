@@ -1,5 +1,6 @@
 import 'package:azyx/Controllers/services/service_handler.dart';
 import 'package:azyx/Extensions/ExtensionScreen.dart';
+import 'package:azyx/Screens/Library/local_media_screen.dart';
 import 'package:azyx/Screens/Settings/setting_screen.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_container.dart';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_expressive_tile.dart';
@@ -271,6 +272,38 @@ class Header extends StatelessWidget {
                     onTap: () {
                       Get.back();
                       ServiceBottomSheet.showServiceBottomSheet(context);
+                    },
+                  ),
+                  _buildProfileTile(
+                    context,
+                    title: "Local Media",
+                    icon: Icons.video_library_rounded,
+                    iconColor: theme.colorScheme.primary,
+                    onTap: () {
+                      Get.back();
+                      Navigator.push(
+                        context,
+                        PageRouteBuilder(
+                          transitionDuration: const Duration(
+                            milliseconds: 300,
+                          ),
+                          transitionsBuilder: (context, animation, _, child) {
+                            return SlideTransition(
+                              position: animation.drive(
+                                Tween(
+                                  begin: const Offset(1, 0),
+                                  end: Offset.zero,
+                                ).chain(
+                                  CurveTween(curve: Curves.easeOutCubic),
+                                ),
+                              ),
+                              child: child,
+                            );
+                          },
+                          pageBuilder: (_, __, ___) =>
+                              const LocalMediaScreen(),
+                        ),
+                      );
                     },
                   ),
                   _buildProfileTile(
