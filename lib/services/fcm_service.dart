@@ -2,8 +2,10 @@ import 'dart:io';
 import 'package:azyx/Widgets/AzyXWidgets/azyx_snack_bar.dart';
 import 'package:azyx/firebase_options.dart';
 import 'package:azyx/utils/deeplink.dart';
+import 'package:azyx/utils/update_notifier.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 @pragma('vm:entry-point')
@@ -76,9 +78,22 @@ class FcmService {
         '';
     final text = body.isNotEmpty ? '$title: $body' : title;
     azyxSnackBar(text);
+
+    if (message.data['type']?.toString() == 'update' && Get.context != null) {
+      UpdateNotifier.checkUpdate();
+    }
   }
 
   static void _handleOpenedMessage(RemoteMessage message) {
+    if (message.data['type']?.toString() == 'update') {
+      Future.delayed(const Duration(milliseconds: 600), () {
+        if (Get.context != null) {
+          UpdateNotifier.checkUpdate();
+        }
+      });
+      return;
+    }
+
     final url =
         message.data['url']?.toString() ??
         message.notification?.android?.link ??

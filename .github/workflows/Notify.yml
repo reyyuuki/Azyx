@@ -371,3 +371,115 @@ jobs:
           curl -X POST "${{ env.DISCORD_WEBHOOK_URL }}" \
             -H "Content-Type: application/json" \
             -d "$PAYLOAD"
+
+      - name: Send Firebase Push Notification
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "FIREBASE_SERVICE_ACCOUNT not set, skipping."
+            exit 0
+          fi
+          BODY_TEXT=$(echo "$FORMATTED_NOTES" | sed -E 's/[#>*_`]//g' | tr '\n' ' ' | sed -E 's/  +/ /g' | cut -c1-180)
+          if [ -z "$BODY_TEXT" ]; then
+            BODY_TEXT="A new version (${{ env.LATEST_TAG }}) is available. Tap to update."
+          fi
+          export NOTIF_VERSION="${{ env.LATEST_TAG }}"
+          export NOTIF_TITLE="AzyX ${{ env.LATEST_TAG }} Released"
+          export NOTIF_BODY="$BODY_TEXT"
+          export NOTIF_URL="https://github.com/${{ github.repository }}/releases/tag/${{ env.LATEST_TAG }}"
+          node - <<'NODE'
+          const crypto = require("crypto");
+
+          function base64url(input) {
+            return Buffer.from(input)
+              .toString("base64")
+              .replace(/=/g, "")
+              .replace(/\+/g, "-")
+              .replace(/\//g, "_");
+          }
+
+          async function main() {
+            const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+            const now = Math.floor(Date.now() / 1000);
+            const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+            const claim = base64url(
+              JSON.stringify({
+                iss: sa.client_email,
+                scope: "https://www.googleapis.com/auth/firebase.messaging",
+                aud: "https://oauth2.googleapis.com/token",
+                iat: now,
+                exp: now + 3600,
+              })
+            );
+            const signingInput = `${header}.${claim}`;
+            const signer = crypto.createSign("RSA-SHA256");
+            signer.update(signingInput);
+            const signature = base64url(signer.sign(sa.private_key));
+            const jwt = `${signingInput}.${signature}`;
+
+            const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: new URLSearchParams({
+                grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                assertion: jwt,
+              }),
+            });
+            const tokenData = await tokenRes.json();
+            if (!tokenRes.ok || !tokenData.access_token) {
+              throw new Error(`OAuth token error: ${JSON.stringify(tokenData)}`);
+            }
+
+            const fcmRes = await fetch(
+              `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
+              {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${tokenData.access_token}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  message: {
+                    topic: "all",
+                    notification: {
+                      title: process.env.NOTIF_TITLE,
+                      body: process.env.NOTIF_BODY,
+                    },
+                    data: {
+                      type: "update",
+                      version: process.env.NOTIF_VERSION,
+                      title: process.env.NOTIF_TITLE,
+                      body: process.env.NOTIF_BODY,
+                      url: process.env.NOTIF_URL,
+                    },
+                    android: {
+                      priority: "HIGH",
+                      notification: {
+                        channel_id: "azyx_updates",
+                        notification_priority: "PRIORITY_HIGH",
+                      },
+                    },
+                    apns: {
+                      payload: {
+                        aps: {
+                          sound: "default",
+                        },
+                      },
+                    },
+                  },
+                }),
+              }
+            );
+            const fcmData = await fcmRes.json();
+            if (!fcmRes.ok) {
+              throw new Error(`FCM send error: ${JSON.stringify(fcmData)}`);
+            }
+            console.log("FCM notification sent:", fcmData.name);
+          }
+
+          main().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          NODE
