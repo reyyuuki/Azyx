@@ -4,6 +4,7 @@ import 'package:azyx/Screens/Anime/Details/tokens/az_tones.dart';
 import 'package:azyx/Screens/Anime/Details/utils/formatters.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/az_button.dart';
 import 'package:azyx/Screens/Anime/Details/widgets/score_ring.dart';
+import 'package:azyx/Widgets/common/azyx_titlebar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -96,9 +97,10 @@ class HeroSection extends StatelessWidget {
     final hasAnyMeta = hasStatus || hasType || hasSeason || hasEpisodes;
 
     final hPad = AzTokens.pageHorizontalPadding(context);
+    final desktopTitleBarOffset = AzyxTitleBar.isDesktop ? 36.0 : 0.0;
     final topPad = isNarrow
-        ? (MediaQuery.of(context).padding.top + 78.0)
-        : (MediaQuery.of(context).padding.top + 104.0);
+        ? (MediaQuery.of(context).padding.top + desktopTitleBarOffset + 72.0)
+        : (MediaQuery.of(context).padding.top + desktopTitleBarOffset + 88.0);
     final tones = AzTonesProvider.of(context);
 
     final metaParts = <String>[
@@ -141,15 +143,14 @@ class HeroSection extends StatelessWidget {
                 : MainAxisAlignment.start,
             children: [
               _StatValueColumn(
-                value: ratedRanking?.rank != null ? '#${ratedRanking!.rank}' : '—',
+                value: ratedRanking?.rank != null
+                    ? '#${ratedRanking!.rank}'
+                    : '—',
                 label: 'Rated',
                 isCompact: isNarrow,
               ),
               SizedBox(width: isNarrow ? 10.0 : 20.0),
-              _buildDivider(
-                colorScheme,
-                height: isNarrow ? 32.0 : 38.0,
-              ),
+              _buildDivider(colorScheme, height: isNarrow ? 32.0 : 38.0),
               SizedBox(width: isNarrow ? 10.0 : 20.0),
               _StatValueColumn(
                 value: popularRanking?.rank != null
@@ -159,10 +160,7 @@ class HeroSection extends StatelessWidget {
                 isCompact: isNarrow,
               ),
               SizedBox(width: isNarrow ? 10.0 : 20.0),
-              _buildDivider(
-                colorScheme,
-                height: isNarrow ? 32.0 : 38.0,
-              ),
+              _buildDivider(colorScheme, height: isNarrow ? 32.0 : 38.0),
               SizedBox(width: isNarrow ? 10.0 : 20.0),
               _StatValueColumn(
                 value: favLabel,
@@ -239,7 +237,9 @@ class HeroSection extends StatelessWidget {
               ),
               if (onListTap != null)
                 _CircleActionButton(
-                  icon: isListOn ? Icons.check_rounded : Icons.playlist_add_rounded,
+                  icon: isListOn
+                      ? Icons.check_rounded
+                      : Icons.playlist_add_rounded,
                   color: tones.accent,
                   onTap: onListTap!,
                   tooltip: listButtonLabel,
@@ -333,9 +333,9 @@ class HeroSection extends StatelessWidget {
                                 ringContainerSize: 54.0,
                                 ringSize: 38.0,
                                 ringStrokeWidth: 3.0,
-                                ringOffset: -12.0,
+                                ringOffset: 6.0,
                               ),
-                              const SizedBox(width: 18.0),
+                              const SizedBox(width: 14.0),
                               Expanded(
                                 child: Padding(
                                   padding: const EdgeInsets.only(bottom: 4.0),
@@ -458,10 +458,7 @@ class _StatusPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: accent.withValues(alpha: 0.25),
-          width: 1,
-        ),
+        border: Border.all(color: accent.withValues(alpha: 0.25), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -469,10 +466,7 @@ class _StatusPill extends StatelessWidget {
           Container(
             width: 7,
             height: 7,
-            decoration: BoxDecoration(
-              color: accent,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
           ),
           const SizedBox(width: 8),
           Text(
@@ -677,8 +671,9 @@ class _StatValueColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment:
-          isCompact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      crossAxisAlignment: isCompact
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(

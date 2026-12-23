@@ -355,6 +355,23 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
         tones: tones,
         child: Scaffold(
           backgroundColor: theme.colorScheme.surface,
+          bottomNavigationBar:
+              (!isDesktop && !loading && !hasError && _activeTab.value != 'cm')
+              ? MobileDock(
+                  primaryLabel: primaryLabel,
+                  onWatchTap: () {
+                    if (hasChaptersTab) {
+                      _activeTab.value = 'ch';
+                    } else {
+                      azyxSnackBar('No manga extensions installed');
+                    }
+                  },
+                  onListTap: () => _openListSheet(context),
+                  onFavTap: _toggleFavourite,
+                  isFavourite: isFav,
+                  isListOn: isListOn,
+                )
+              : null,
           body: Stack(
             children: [
               Positioned.fill(
@@ -660,29 +677,6 @@ class _DetailsScreenState extends State<MangaDetailsScreen> {
                   ),
                 ),
               ),
-              if (!isDesktop &&
-                  !loading &&
-                  !hasError &&
-                  _activeTab.value != 'cm')
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: MobileDock(
-                    primaryLabel: primaryLabel,
-                    onWatchTap: () {
-                      if (hasChaptersTab) {
-                        _activeTab.value = 'ch';
-                      } else {
-                        azyxSnackBar('No manga extensions installed');
-                      }
-                    },
-                    onListTap: () => _openListSheet(context),
-                    onFavTap: _toggleFavourite,
-                    isFavourite: isFav,
-                    isListOn: isListOn,
-                  ),
-                ),
             ],
           ),
         ),

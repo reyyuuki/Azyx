@@ -544,6 +544,24 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
         tones: tones,
         child: Scaffold(
           backgroundColor: theme.colorScheme.surface,
+          bottomNavigationBar:
+              (!isDesktop &&
+                  !isLoading &&
+                  !hasError &&
+                  _controller.activeTab.value != 'cm')
+              ? MobileDock(
+                  primaryLabel: primaryLabel,
+                  onWatchTap: () => _controller.onPrimaryAction(context),
+                  onListTap: serviceHandler.isLoggedIn.value
+                      ? () => _openListSheet(context)
+                      : null,
+                  onFavTap: () => _controller.toggleFavourite(),
+                  onLibraryTap: () => _openLibrarySheet(context),
+                  isFavourite: isFav,
+                  isListOn: isListOn,
+                  isInLibrary: _isInLibrary.value,
+                )
+              : null,
           body: Stack(
             children: [
               Positioned.fill(
@@ -841,27 +859,6 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
                   ),
                 ),
               ),
-              if (!isDesktop &&
-                  !isLoading &&
-                  !hasError &&
-                  _controller.activeTab.value != 'cm')
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: MobileDock(
-                    primaryLabel: primaryLabel,
-                    onWatchTap: () => _controller.onPrimaryAction(context),
-                    onListTap: serviceHandler.isLoggedIn.value
-                        ? () => _openListSheet(context)
-                        : null,
-                    onFavTap: () => _controller.toggleFavourite(),
-                    onLibraryTap: () => _openLibrarySheet(context),
-                    isFavourite: isFav,
-                    isListOn: isListOn,
-                    isInLibrary: _isInLibrary.value,
-                  ),
-                ),
               AzToast(controller: _controller),
             ],
           ),
