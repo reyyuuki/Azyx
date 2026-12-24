@@ -8,63 +8,71 @@ on:
       - completed
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   notify:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Cloning repository
-        uses: actions/checkout@v4
+      - name: Checkout Code
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      
-      - name: Fetch Repository Tags by Date and Time
-        id: fetch_tags
-        run: |
-          curl -s "https://api.github.com/repos/${{github.repository}}/tags" -o tags.json
-          TAGS=$(jq -r '.[].name' tags.json)
-          declare -a TAGS_WITH_DATES=()
-          for TAG in $TAGS; do
-            TAG_DETAILS=$(curl -s "https://api.github.com/repos/${{github.repository}}/git/refs/tags/$TAG")
-            OBJECT_URL=$(echo "$TAG_DETAILS" | jq -r '.object.url // empty')
-            if [ -n "$OBJECT_URL" ]; then
-              OBJECT_DETAILS=$(curl -s "$OBJECT_URL")
-              DATE=$(echo "$OBJECT_DETAILS" | jq -r '.tagger.date // .committer.date // empty')
-              if [ -n "$DATE" ]; then
-                TAGS_WITH_DATES+=("$DATE $TAG")
-              fi
-            fi
-          done
-          LATEST_TAG=""
-          LATEST_DATE=""
-          for TAG_DATE in "${TAGS_WITH_DATES[@]}"; do
-            TAG_DATE_TIME=$(echo "$TAG_DATE" | awk '{print $1}')
-            TAG_NAME=$(echo "$TAG_DATE" | awk '{print $2}')
-            if [[ -z "$LATEST_DATE" || "$TAG_DATE_TIME" > "$LATEST_DATE" ]]; then
-              LATEST_DATE="$TAG_DATE_TIME"
-              LATEST_TAG="$TAG_NAME"
-            fi
-          done
-          echo "$LATEST_TAG"
-          echo "LATEST_TAG=$LATEST_TAG" >> $GITHUB_ENV
-          
-      - name: Get Latest Release Notes
-        id: get_release_notes
-        run: |
-          RELEASE_DATA=$(curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-          "https://api.github.com/repos/${{ github.repository }}/releases/tags/${{ env.LATEST_TAG }}")
 
-          RELEASE_NOTES=$(echo "$RELEASE_DATA" | jq -r '.body')
-          echo "Release Notes: $RELEASE_NOTES"
+      # GitHub's unauthenticated API is rate-limited (60 req/h per shared runner IP),
+      # which made the old "Fetch Repository Tags by Date and Time" step fail with
+      # jq: Cannot index string with string "name" (exit code 5).
+      # Use the triggering tag / local git tags / authenticated gh api instead.
+      - name: Determine Latest Release Tag
+        id: latest_tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRIGGER_TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          TAG=""
+          if [[ "$TRIGGER_TAG" == v* ]] && git rev-parse -q --verify "refs/tags/$TRIGGER_TAG" >/dev/null; then
+            TAG="$TRIGGER_TAG"
+          else
+            TAG=$(git tag --list 'v*' --sort=-creatordate | head -n 1)
+          fi
+          if [ -z "$TAG" ]; then
+            TAG=$(gh api "repos/${{ github.repository }}/releases/latest" --jq '.tag_name' 2>/dev/null || true)
+          fi
+          if [ -z "$TAG" ]; then
+            echo "::warning::No release tag found; skipping notifications."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "found=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "LATEST_TAG=$TAG" >> "$GITHUB_ENV"
 
-          # Write to file to handle multiline content safely
-          echo "$RELEASE_NOTES" > release_notes.txt
+      - name: Fetch Release Data
+        if: steps.latest_tag.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/releases/tags/$LATEST_TAG" > release.json
+          jq -r '.body // ""' release.json > release_notes.txt
+          echo "Release notes: $(wc -l < release_notes.txt) lines"
 
       - name: Format Release Notes
-        id: format_notes
+        if: steps.latest_tag.outputs.found == 'true'
         run: |
-          # Clean || markers
-          sed 's/||//g' release_notes.txt > clean_release_notes.txt
+          # Normalize both release body formats produced by the two changelog workflows:
+          #   build.yaml    -> "## 🎉 New Features" + "* [`hash`](url): feat: ..."
+          #   changelog.yml -> "### 🌟 Features"    + "- [֍](url) ..."
+          sed 's/||//g' release_notes.txt \
+            | sed -E 's/^## 🎉 New Features$/### 🌟 Features/' \
+            | sed -E 's/^## 🛠️ Bug Fixes & Improvements$/### 🔧 Bug Fixes \& Improvements/' \
+            | sed -E 's/^## 🔧 Refactors$/### 🔧 Refactors/' \
+            | sed -E 's/^## 🎨 Style Changes$/### 🎨 Style Changes/' \
+            | sed -E 's/^## 🚀 Performance Improvements$/### 🚀 Performance Improvements/' \
+            | sed -E 's/^## 🧹 Chores & Documentation$/### 🧹 Chores \& Documentation/' \
+            | sed -E 's/^\* \[`[0-9a-f]+`\]\(([^)]+)\): (feat|fix|bug|improvement|patch|refactor|style|perf|chore|docs|build|ci): /- [֍](\1) /' \
+            > clean_release_notes.txt
 
           echo "" > formatted_notes.txt
 
@@ -72,15 +80,16 @@ jobs:
             local title="$1"
             local emoji="$2"
 
-            local start=$(grep -n "^### $emoji $title" clean_release_notes.txt | cut -d: -f1)
+            local start next content
+            start=$(grep -n "^### $emoji $title" clean_release_notes.txt | head -n1 | cut -d: -f1 || true)
             if [ -z "$start" ]; then return; fi
 
-            local next=$(tail -n +$((start + 1)) clean_release_notes.txt | grep -n '^### ' | head -n1 | cut -d: -f1)
+            next=$(tail -n +$((start + 1)) clean_release_notes.txt | grep -n '^### ' | head -n1 | cut -d: -f1 || true)
             if [ -z "$next" ]; then
-              content=$(tail -n +$((start + 1)) clean_release_notes.txt | grep '^-' | head -n 5)
+              content=$(tail -n +$((start + 1)) clean_release_notes.txt | grep '^-' | head -n 5 || true)
             else
               end=$((start + next - 1))
-              content=$(sed -n "$((start + 1)),$((end - 1))p" clean_release_notes.txt | grep '^-' | head -n 5)
+              content=$(sed -n "$((start + 1)),$((end - 1))p" clean_release_notes.txt | grep '^-' | head -n 5 || true)
             fi
 
             if [ -n "$content" ]; then
@@ -97,252 +106,210 @@ jobs:
           extract_section "Performance Improvements" "🚀"
           extract_section "Chores & Documentation" "🧹"
 
-          echo "FORMATTED_NOTES<<EOF" >> $GITHUB_ENV
-          cat formatted_notes.txt >> $GITHUB_ENV
-          echo "EOF" >> $GITHUB_ENV
+          {
+            echo "FORMATTED_NOTES<<AZYX_NOTES_EOF"
+            cat formatted_notes.txt
+            echo "AZYX_NOTES_EOF"
+          } >> "$GITHUB_ENV"
 
           echo "Preview of formatted notes:"
           cat formatted_notes.txt
 
-      # You can now use ${{ env.FORMATTED_NOTES }} in your next Telegram/Discord steps
-
-      - name: Get and Categorize Assets with Sizes
-        id: categorize_assets
+      - name: Categorize Release Assets
+        if: steps.latest_tag.outputs.found == 'true'
         run: |
-          # Fetch release assets based on the latest tag
-          curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-           -H "Accept: application/vnd.github.v3+json" \
-           "https://api.github.com/repos/${{ github.repository }}/releases/tags/${{ env.LATEST_TAG }}" -o release.json
-          
-          # Initialize environment variables
-          for VAR in apk_arm64 apk_armeabi apk_universal apk_x86_64 windows linux ios setup macos linuximg linuxrmp; do
-            echo "${VAR}_message=" >> $GITHUB_ENV
-          done
-          
-          # Process each asset
-          jq -r '.assets[] | "\(.browser_download_url) \(.size)"' release.json | while read -r LINE; do
-            ASSET_URL=$(echo "$LINE" | awk '{print $1}')
-            ASSET_SIZE=$(echo "$LINE" | awk '{print $2}')
+          TELEGRAM_LINES=""
+          DISCORD_LINES=""
+          while IFS=$'\t' read -r FILE_NAME ASSET_URL ASSET_SIZE; do
+            [ -z "$FILE_NAME" ] && continue
             SIZE_HR=$(awk -v size="$ASSET_SIZE" 'BEGIN{
               split("B KB MB GB TB", unit);
               for (i=1; size>=1024 && i<5; i++) size/=1024;
               printf "%.2f %s", size, unit[i]
             }')
-            FILE_NAME=$(basename "$ASSET_URL")
-            
-            # Categorize and set variables
-            if [[ "$FILE_NAME" == *"-arm64.apk" ]]; then
-              echo "apk_arm64_message=[Download]($ASSET_URL) | $SIZE_HR" >> $GITHUB_ENV
-            elif [[ "$FILE_NAME" == *"-armeabi-v7a.apk" ]]; then
-              echo "apk_armeabi_message=[Download]($ASSET_URL) | $SIZE_HR" >> $GITHUB_ENV
-            elif [[ "$FILE_NAME" == *"-universal.apk" ]]; then
-              echo "apk_universal_message=[Download]($ASSET_URL) | $SIZE_HR" >> $GITHUB_ENV
-            elif [[ "$FILE_NAME" == *"-x86_64.apk" ]]; then
-              echo "apk_x86_64_message=[Download]($ASSET_URL) | $SIZE_HR" >> $GITHUB_ENV
-            elif [[ "$FILE_NAME" == *.ipa ]]; then
-              echo "ios_message=[Download]($ASSET_URL) | $SIZE_HR" >> $GITHUB_ENV
-            elif [[ "$FILE_NAME" == *"Linux.AppImage" ]]; then
-              echo "linuximg_message=[Download]($ASSET_URL) | $SIZE_HR" >> $GITHUB_ENV
-            elif [[ "$FILE_NAME" == *"Linux.rpm" ]]; then
-              echo "linuxrmp_message=[Download]($ASSET_URL) | $SIZE_HR" >> $GITHUB_ENV              
-            elif [[ "$FILE_NAME" == *"Linux.zip" ]]; then
-              echo "linux_message=[Download]($ASSET_URL) | $SIZE_HR" >> $GITHUB_ENV
-            elif [[ "$FILE_NAME" == *"Installer.exe" ]]; then
-              echo "setup_message=[Download]($ASSET_URL) | $SIZE_HR" >> $GITHUB_ENV
-            elif [[ "$FILE_NAME" == *"Windows.zip" ]]; then
-              echo "windows_message=[Download]($ASSET_URL) | $SIZE_HR" >> $GITHUB_ENV
-            elif [[ "$FILE_NAME" == *".dmg" ]]; then
-              echo "macos_message=[Download]($ASSET_URL) | $SIZE_HR" >> $GITHUB_ENV
-            fi
-          done
-          
+            case "$FILE_NAME" in
+              *"-arm64.apk")       LABEL="APK (arm64)" ;;
+              *"-armeabi-v7a.apk") LABEL="APK (armeabi-v7a)" ;;
+              *"-universal.apk")   LABEL="APK (universal)" ;;
+              *"-x86_64.apk")      LABEL="APK (x86 & x64)" ;;
+              *.ipa)               LABEL="iOS IPA" ;;
+              *"Linux.AppImage")   LABEL="Linux AppImage" ;;
+              *"Linux.rpm")        LABEL="Linux RPM" ;;
+              *"Linux.zip")        LABEL="Linux Zip" ;;
+              *"Installer.exe")    LABEL="Windows Installer" ;;
+              *"Windows.zip")      LABEL="Windows Zip" ;;
+              *.dmg)               LABEL="macOS DMG" ;;
+              *)                   LABEL="${FILE_NAME//_/ }" ;;
+            esac
+            LINE="🔹 **$LABEL**: [Download]($ASSET_URL) | $SIZE_HR"
+            TELEGRAM_LINES+="$LINE"$'\n'
+            DISCORD_LINES+="$LINE"$'\n'
+          done < <(jq -r '.assets[] | "\(.name)\t\(.browser_download_url)\t\(.size)"' release.json)
+
+          {
+            echo "TELEGRAM_ASSETS<<AZYX_ASSETS_EOF"
+            echo "🎉 *$LATEST_TAG Released* 🎉"
+            echo ""
+            printf '%s' "$TELEGRAM_LINES"
+            echo "AZYX_ASSETS_EOF"
+            echo "DISCORD_ASSETS<<AZYX_ASSETS_EOF"
+            echo "$LATEST_TAG Released"
+            printf '%s' "$DISCORD_LINES"
+            echo "AZYX_ASSETS_EOF"
+          } >> "$GITHUB_ENV"
+
+          echo "Assets message preview:"
+          echo "🎉 *$LATEST_TAG Released* 🎉"
+          echo ""
+          printf '%s' "$TELEGRAM_LINES"
+
       - name: Determine Webhook
-        id: determine_webhook
+        if: steps.latest_tag.outputs.found == 'true'
         run: |
-          if [[ "${{ env.LATEST_TAG }}" == *"alpha"* ]]; then
-            echo "DISCORD_WEBHOOK_URL=${{ secrets.DISCORD_WEBHOOK_ALPHA }}" >> $GITHUB_ENV
+          if [[ "$LATEST_TAG" == *"alpha"* ]]; then
+            echo "DISCORD_WEBHOOK_URL=${{ secrets.DISCORD_WEBHOOK_ALPHA }}" >> "$GITHUB_ENV"
           else
-            echo "DISCORD_WEBHOOK_URL=${{ secrets.DISCORD_WEBHOOK_BETA }}" >> $GITHUB_ENV
+            echo "DISCORD_WEBHOOK_URL=${{ secrets.DISCORD_WEBHOOK_BETA }}" >> "$GITHUB_ENV"
           fi
 
       - name: Send message to Telegram
+        if: steps.latest_tag.outputs.found == 'true'
         continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_TOPIC: ${{ secrets.TELEGRAM_THREAD_ID }}
         run: |
-          # Start with release header
-          echo "<b>🚀 New Release: ${{ env.LATEST_TAG }}</b>" > header.txt
-          
-          # Clean release notes
-          sed 's/||//g' release_notes.txt > clean_release_notes.txt
-          
-          # Function to extract section content
+          echo "<b>🚀 New Release: $LATEST_TAG</b>" > header.txt
+
           extract_section_content() {
             local section_name="$1"
             local output_file="$2"
             local title_file="$3"
-            local limit="${4:-5}"
-            
-            # Create title file
-            echo "$title_file" > "T${section_name}.txt"
-            
-            # Find the section and extract content until next section or end
+            local title="$4"
+            local limit="${5:-5}"
+
+            echo "$title" > "$title_file"
             awk -v section="$section_name" -v limit="$limit" '
               BEGIN { found=0; count=0 }
               $0 ~ "^### .*" section { found=1; next }
               found && /^### / && $0 !~ section { found=0 }
-              found && /^- \[/ && count < limit { 
-                print $0; count++ 
+              found && /^- \[/ && count < limit {
+                print $0; count++
               }
-            ' clean_release_notes.txt > "$output_file"
+            ' formatted_notes.txt > "$output_file"
           }
-          
-          # Extract each section with titles
-          extract_section_content "Features" "feat.txt" "**🚀 Features**" 5
-          extract_section_content "Bug Fixes & Improvements" "fixes.txt" "**🐛 Fixes**" 5
-          extract_section_content "Refactors" "refactors.txt" "**🔧 Refactors**" 3
-          extract_section_content "Style Changes" "style.txt" "**💅 Style**" 3
-          extract_section_content "Performance Improvements" "perf.txt" "**⚡ Performance**" 3
-          extract_section_content "Chores & Documentation" "chores.txt" "**🛠 Chores**" 3
 
-          # Process each file through the parser if it exists
-          if [ -f scripts/tel_commit_parser.sed ]; then
-            chmod +x scripts/tel_commit_parser.sed
-            
-            # Process files directly through your parser (preserving original format)
-            ./scripts/tel_commit_parser.sed feat.txt > feat_clean.txt || cp feat.txt feat_clean.txt
-            ./scripts/tel_commit_parser.sed fixes.txt > fixes_clean.txt || cp fixes.txt fixes_clean.txt
-            ./scripts/tel_commit_parser.sed refactors.txt > refactors_clean.txt || cp refactors.txt refactors_clean.txt
-            ./scripts/tel_commit_parser.sed style.txt > style_clean.txt || cp style.txt style_clean.txt
-            ./scripts/tel_commit_parser.sed perf.txt > perf_clean.txt || cp perf.txt perf_clean.txt
-            ./scripts/tel_commit_parser.sed chores.txt > chores_clean.txt || cp chores.txt chores_clean.txt
-            
-            echo "**🚀 Features**" | ./scripts/tel_commit_parser.sed > TFeaturesT.txt
-            echo "**🐛 Fixes**" | ./scripts/tel_commit_parser.sed > TFixesT.txt
-            echo "**🔧 Refactors**" | ./scripts/tel_commit_parser.sed > TRefactorsT.txt
-            echo "**💅 Style**" | ./scripts/tel_commit_parser.sed > TStyleT.txt
-            echo "**⚡ Performance**" | ./scripts/tel_commit_parser.sed > TPerformanceT.txt
-            echo "**🛠 Chores**" | ./scripts/tel_commit_parser.sed > TChoresT.txt
-          else
-            # If no parser script, just convert format manually
-            sed -E 's/^- \[֍\]\(([^)]+)\)\s+(.+)/● <a href="\1">֍<\/a> \2/g' feat.txt > feat_clean.txt
-            sed -E 's/^- \[֍\]\(([^)]+)\)\s+(.+)/● <a href="\1">֍<\/a> \2/g' fixes.txt > fixes_clean.txt
-            sed -E 's/^- \[֍\]\(([^)]+)\)\s+(.+)/● <a href="\1">֍<\/a> \2/g' refactors.txt > refactors_clean.txt
-            sed -E 's/^- \[֍\]\(([^)]+)\)\s+(.+)/● <a href="\1">֍<\/a> \2/g' style.txt > style_clean.txt
-            sed -E 's/^- \[֍\]\(([^)]+)\)\s+(.+)/● <a href="\1">֍<\/a> \2/g' perf.txt > perf_clean.txt
-            sed -E 's/^- \[֍\]\(([^)]+)\)\s+(.+)/● <a href="\1">֍<\/a> \2/g' chores.txt > chores_clean.txt
-            
-            echo "<strong>🚀 Features</strong>" > TFeaturesT.txt
-            echo "<strong>🐛 Fixes</strong>" > TFixesT.txt
-            echo "<strong>🔧 Refactors</strong>" > TRefactorsT.txt
-            echo "<strong>💅 Style</strong>" > TStyleT.txt
-            echo "<strong>⚡ Performance</strong>" > TPerformanceT.txt
-            echo "<strong>🛠 Chores</strong>" > TChoresT.txt
-          fi
+          extract_section_content "Features"                 "feat.txt"      "TFeaturesT.txt"     "**🚀 Features**"     5
+          extract_section_content "Bug Fixes & Improvements" "fixes.txt"     "TFixesT.txt"        "**🐛 Fixes**"        5
+          extract_section_content "Refactors"                "refactors.txt" "TRefactorsT.txt"    "**🔧 Refactors**"    3
+          extract_section_content "Style Changes"            "style.txt"     "TStyleT.txt"        "**💅 Style**"        3
+          extract_section_content "Performance Improvements" "perf.txt"      "TPerformanceT.txt"  "**⚡ Performance**"  3
+          extract_section_content "Chores & Documentation"   "chores.txt"    "TChoresT.txt"       "**🛠 Chores**"       3
 
-          # Check and remove empty categories
-          if [ ! -s feat_clean.txt ] || [ "$(tr -d '[:space:]' < feat_clean.txt)" = "" ]; then
-              rm -f feat_clean.txt TFeaturesT.txt
-          fi
-          if [ ! -s fixes_clean.txt ] || [ "$(tr -d '[:space:]' < fixes_clean.txt)" = "" ]; then
-              rm -f fixes_clean.txt TFixesT.txt
-          fi
-          if [ ! -s refactors_clean.txt ] || [ "$(tr -d '[:space:]' < refactors_clean.txt)" = "" ]; then
-              rm -f refactors_clean.txt TRefactorsT.txt
-          fi
-          if [ ! -s style_clean.txt ] || [ "$(tr -d '[:space:]' < style_clean.txt)" = "" ]; then
-              rm -f style_clean.txt TStyleT.txt
-          fi
-          if [ ! -s perf_clean.txt ] || [ "$(tr -d '[:space:]' < perf_clean.txt)" = "" ]; then
-              rm -f perf_clean.txt TPerformanceT.txt
-          fi
-          if [ ! -s chores_clean.txt ] || [ "$(tr -d '[:space:]' < chores_clean.txt)" = "" ]; then
-              rm -f chores_clean.txt TChoresT.txt
-          fi
+          for PAIR in "feat:TFeaturesT" "fixes:TFixesT" "refactors:TRefactorsT" "style:TStyleT" "perf:TPerformanceT" "chores:TChoresT"; do
+            CATEGORY="${PAIR%%:*}"
+            TITLE_PREFIX="${PAIR##*:}"
+            if [ -s "${CATEGORY}.txt" ]; then
+              # scripts/tel_commit_parser.sed is a sed script; call it via sed -Ef
+              sed -Ef scripts/tel_commit_parser.sed "${CATEGORY}.txt" > "${CATEGORY}_clean.txt"
+              sed -Ef scripts/tel_commit_parser.sed "${TITLE_PREFIX}.txt" > "${TITLE_PREFIX}_html.txt"
+              if [ -z "$(tr -d '[:space:]' < "${CATEGORY}_clean.txt")" ]; then
+                rm -f "${CATEGORY}_clean.txt" "${TITLE_PREFIX}_html.txt"
+              fi
+            fi
+          done
 
-          # Combine categories into final output
           {
-              cat header.txt
-              echo ""
-              [ -f TFeaturesT.txt ] && [ -f feat_clean.txt ] && echo -n "$(cat TFeaturesT.txt) <blockquote>$(cat feat_clean.txt)</blockquote> "
-              [ -f TFixesT.txt ] && [ -f fixes_clean.txt ] && echo -n "$(cat TFixesT.txt) <blockquote>$(cat fixes_clean.txt)</blockquote> "
-              [ -f TRefactorsT.txt ] && [ -f refactors_clean.txt ] && echo -n "$(cat TRefactorsT.txt) <blockquote>$(cat refactors_clean.txt)</blockquote> "
-              [ -f TStyleT.txt ] && [ -f style_clean.txt ] && echo -n "$(cat TStyleT.txt) <blockquote>$(cat style_clean.txt)</blockquote> "
-              [ -f TPerformanceT.txt ] && [ -f perf_clean.txt ] && echo -n "$(cat TPerformanceT.txt) <blockquote>$(cat perf_clean.txt)</blockquote> "
-              [ -f TChoresT.txt ] && [ -f chores_clean.txt ] && echo -n "$(cat TChoresT.txt) <blockquote>$(cat chores_clean.txt)</blockquote> "
+            cat header.txt
+            echo ""
+            [ -f TFeaturesT_html.txt ] && [ -f feat_clean.txt ] && echo -n "$(cat TFeaturesT_html.txt) <blockquote>$(cat feat_clean.txt)</blockquote> "
+            [ -f TFixesT_html.txt ] && [ -f fixes_clean.txt ] && echo -n "$(cat TFixesT_html.txt) <blockquote>$(cat fixes_clean.txt)</blockquote> "
+            [ -f TRefactorsT_html.txt ] && [ -f refactors_clean.txt ] && echo -n "$(cat TRefactorsT_html.txt) <blockquote>$(cat refactors_clean.txt)</blockquote> "
+            [ -f TStyleT_html.txt ] && [ -f style_clean.txt ] && echo -n "$(cat TStyleT_html.txt) <blockquote>$(cat style_clean.txt)</blockquote> "
+            [ -f TPerformanceT_html.txt ] && [ -f perf_clean.txt ] && echo -n "$(cat TPerformanceT_html.txt) <blockquote>$(cat perf_clean.txt)</blockquote> "
+            [ -f TChoresT_html.txt ] && [ -f chores_clean.txt ] && echo -n "$(cat TChoresT_html.txt) <blockquote>$(cat chores_clean.txt)</blockquote> "
           } > output.txt
 
-          if [ ! -s output.txt ]; then
-              echo "No commits found. Skipping Telegram message."
-              exit 0
+          if ! grep -q '<blockquote>' output.txt; then
+            echo "No commits found. Skipping Telegram message."
+            exit 0
           fi
-          
-          markdown_info_tel=$(< output.txt)
-          echo "Final Telegram Message:"
-          echo "$markdown_info_tel"
-          
-          curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
-              -d "chat_id=$TELEGRAM_CHAT_ID" \
-              -d "text=$markdown_info_tel" \
-              -d "parse_mode=HTML" \
-              -d "disable_web_page_preview=true"
-              
-      - name: Send Assets to Telegram
-        run: |
-          MESSAGE="🎉 *${{ env.LATEST_TAG }} Released* 🎉
-          
-            🔹 ${{ env.apk_arm64_message }} | **APK (arm64)**
-            🔹 ${{ env.apk_armeabi_message }} | **APK (armeabi-v7a)**
-            🔹 ${{ env.apk_universal_message }} | **APK (universal)**
-            🔹 ${{ env.apk_x86_64_message }} | **APK (x86 & x64)**
-            🔹 ${{ env.windows_message }} | **Windows Zip**
-            🔹 ${{ env.linux_message }} | **Linux**"
-          curl -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" \
+
+          jq -n \
+            --arg chat_id "$TELEGRAM_CHAT_ID" \
+            --arg text "$(cat output.txt)" \
+            --arg thread_id "$TELEGRAM_TOPIC" \
+            '{
+              chat_id: $chat_id,
+              text: $text,
+              parse_mode: "HTML",
+              disable_web_page_preview: true
+            } + (if $thread_id != "" then {message_thread_id: ($thread_id | tonumber? // null)} else {} end)' \
+            > telegram_message.json
+
+          curl -fsS -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
             -H "Content-Type: application/json" \
-            -d '{
-              "chat_id": "${{ secrets.TELEGRAM_CHAT_ID }}",
-              "text": "'"$MESSAGE"'",
-              "parse_mode": "Markdown"
-            }'
+            -d @telegram_message.json
+
+      - name: Send Assets to Telegram
+        if: steps.latest_tag.outputs.found == 'true'
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_TOPIC: ${{ secrets.TELEGRAM_THREAD_ID }}
+        run: |
+          jq -n \
+            --arg chat_id "$TELEGRAM_CHAT_ID" \
+            --arg text "$TELEGRAM_ASSETS" \
+            --arg thread_id "$TELEGRAM_TOPIC" \
+            '{
+              chat_id: $chat_id,
+              text: $text,
+              parse_mode: "Markdown",
+              disable_web_page_preview: true
+            } + (if $thread_id != "" then {message_thread_id: ($thread_id | tonumber? // null)} else {} end)' \
+            > telegram_assets.json
+
+          curl -fsS -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
+            -H "Content-Type: application/json" \
+            -d @telegram_assets.json
 
       - name: Send message to Discord
+        if: steps.latest_tag.outputs.found == 'true'
         continue-on-error: true
         env:
           DISCORD_WEBHOOK_URL: ${{ env.DISCORD_WEBHOOK_URL }}
         run: |
-          FORMATTED_NOTES_CLEAN=$(echo "$FORMATTED_NOTES" | sed -E 's/\): [^:]+:/) :/g')
-          
-          # Mention the role based on the release name
-          if [[ "${{ env.LATEST_TAG }}" == *alpha* ]]; then
-            role_mention="<@&1330066513725620235>"  # Role ID for alpha channel
-          elif [[ "${{ env.LATEST_TAG }}" == *beta* ]]; then
-            role_mention="<@&1330067482211385374>"  # Role ID for beta channel
+          FORMATTED_NOTES_CLEAN=$(printf '%s\n' "$FORMATTED_NOTES" | sed -E 's/\): [^:]+:/) :/g')
+
+          if [[ "$LATEST_TAG" == *alpha* ]]; then
+            role_mention="<@&1330066513725620235>"
+          elif [[ "$LATEST_TAG" == *beta* ]]; then
+            role_mention="<@&1330067482211385374>"
           else
-            role_mention="<@&1330067650893709372>"  # Default role ID
+            role_mention="<@&1330067650893709372>"
           fi
-        
+
           default_color="#1ac4c5"
           hex_to_decimal() { printf '%d' "0x${1#"#"}"; }
           embed_color=$(hex_to_decimal "$default_color")
 
-          # Ensure VERSION is not empty
-          VERSION=${VERSION:-"${{env.LATEST_TAG}}"}
-      
           discord_data=$(jq -nc \
                         --arg role_mention "$role_mention" \
+                        --arg tag "$LATEST_TAG" \
                         --arg field_value "$FORMATTED_NOTES_CLEAN
-                        
-            [📌 Full changelog](https://github.com/${{ github.repository }}/releases/tag/${{ env.LATEST_TAG }})" \
-                        --arg footer_text "Version $VERSION" \
+
+          [📌 Full changelog](https://github.com/${{ github.repository }}/releases/tag/$LATEST_TAG)" \
+                        --arg footer_text "Version $LATEST_TAG" \
                         --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" \
                         --argjson embed_color "$embed_color" \
                         '{
                           "content": $role_mention,
                           "embeds": [
                             {
-                              "title": "🚀 New Release: ${{env.LATEST_TAG}}",
+                              "title": "🚀 New Release: " + $tag,
                               "color": $embed_color,
                               "description": $field_value,
                               "footer": {
@@ -353,30 +320,22 @@ jobs:
                           ]
                         }')
 
-          echo "Debug: Final Discord payload is: $discord_data"
-
-          # Send the message to Discord using the webhook
-          curl -H "Content-Type: application/json" \
+          curl -fsS -H "Content-Type: application/json" \
               -X POST \
               -d "$discord_data" \
               "$DISCORD_WEBHOOK_URL"
 
       - name: Send Assets to Discord
+        if: steps.latest_tag.outputs.found == 'true'
         continue-on-error: true
         run: |
-          MESSAGE="${{ env.LATEST_TAG }} Released
-            🔹 ${{ env.apk_arm64_message }} | **APK (arm64)**
-            🔹 ${{ env.apk_armeabi_message }} | **APK (armeabi-v7a)**
-            🔹 ${{ env.apk_universal_message }} | **APK (universal)**
-            🔹 ${{ env.apk_x86_64_message }} | **APK (x86 & x64)**
-            🔹 ${{ env.windows_message }} | **Windows Zip**
-            🔹 ${{ env.linux_message }} | **Linux**"
-          PAYLOAD=$(jq -n --arg content "$MESSAGE" '{ content: $content }')
-          curl -X POST "${{ env.DISCORD_WEBHOOK_URL }}" \
+          PAYLOAD=$(jq -n --arg content "$DISCORD_ASSETS" '{ content: $content }')
+          curl -fsS -X POST "$DISCORD_WEBHOOK_URL" \
             -H "Content-Type: application/json" \
             -d "$PAYLOAD"
 
       - name: Send Firebase Push Notification
+        if: steps.latest_tag.outputs.found == 'true'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
@@ -384,11 +343,11 @@ jobs:
             echo "FIREBASE_SERVICE_ACCOUNT not set, skipping."
             exit 0
           fi
-          BODY_TEXT=$(echo "$FORMATTED_NOTES" | sed -E 's/[#>*_`]//g' | tr '\n' ' ' | sed -E 's/  +/ /g' | cut -c1-180)
+          BODY_TEXT=$(printf '%s\n' "$FORMATTED_NOTES" | sed -E 's/[#>*_`]//g' | tr '\n' ' ' | sed -E 's/  +/ /g' | cut -c1-180)
           if [ -z "$BODY_TEXT" ]; then
-            BODY_TEXT="A new version (${{ env.LATEST_TAG }}) is available. Tap to update."
+            BODY_TEXT="A new version ($LATEST_TAG) is available. Tap to update."
           fi
-          TAG_LOWER=$(echo "${{ env.LATEST_TAG }}" | tr '[:upper:]' '[:lower:]')
+          TAG_LOWER=$(echo "$LATEST_TAG" | tr '[:upper:]' '[:lower:]')
           if [[ "$TAG_LOWER" == *alpha* ]]; then
             RELEASE_CHANNEL="Alpha"
           elif [[ "$TAG_LOWER" == *beta* ]]; then
@@ -398,11 +357,11 @@ jobs:
           else
             RELEASE_CHANNEL="Stable"
           fi
-          export NOTIF_VERSION="${{ env.LATEST_TAG }}"
+          export NOTIF_VERSION="$LATEST_TAG"
           export NOTIF_CHANNEL="$RELEASE_CHANNEL"
-          export NOTIF_TITLE="AzyX ${{ env.LATEST_TAG }} ($RELEASE_CHANNEL) Released"
+          export NOTIF_TITLE="AzyX $LATEST_TAG ($RELEASE_CHANNEL) Released"
           export NOTIF_BODY="$BODY_TEXT"
-          export NOTIF_URL="https://github.com/${{ github.repository }}/releases/tag/${{ env.LATEST_TAG }}"
+          export NOTIF_URL="https://github.com/${{ github.repository }}/releases/tag/$LATEST_TAG"
           node - <<'NODE'
           const crypto = require("crypto");
 
