@@ -165,11 +165,17 @@ jobs:
 
       - name: Determine Webhook
         if: steps.latest_tag.outputs.found == 'true'
+        env:
+          DISCORD_WEBHOOK_ALPHA: ${{ secrets.DISCORD_WEBHOOK_ALPHA }}
+          DISCORD_WEBHOOK_BETA: ${{ secrets.DISCORD_WEBHOOK_BETA }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         run: |
           if [[ "$LATEST_TAG" == *"alpha"* ]]; then
-            echo "DISCORD_WEBHOOK_URL=${{ secrets.DISCORD_WEBHOOK_ALPHA }}" >> "$GITHUB_ENV"
+            echo "DISCORD_WEBHOOK_URL=$DISCORD_WEBHOOK_ALPHA" >> "$GITHUB_ENV"
+          elif [[ "$LATEST_TAG" == *"beta"* ]]; then
+            echo "DISCORD_WEBHOOK_URL=$DISCORD_WEBHOOK_BETA" >> "$GITHUB_ENV"
           else
-            echo "DISCORD_WEBHOOK_URL=${{ secrets.DISCORD_WEBHOOK_BETA }}" >> "$GITHUB_ENV"
+            echo "DISCORD_WEBHOOK_URL=$DISCORD_WEBHOOK" >> "$GITHUB_ENV"
           fi
 
       - name: Send message to Telegram
@@ -277,7 +283,7 @@ jobs:
             -d @telegram_assets.json
 
       - name: Send message to Discord
-        if: steps.latest_tag.outputs.found == 'true'
+        if: steps.latest_tag.outputs.found == 'true' && env.DISCORD_WEBHOOK_URL != ''
         continue-on-error: true
         env:
           DISCORD_WEBHOOK_URL: ${{ env.DISCORD_WEBHOOK_URL }}
@@ -326,7 +332,7 @@ jobs:
               "$DISCORD_WEBHOOK_URL"
 
       - name: Send Assets to Discord
-        if: steps.latest_tag.outputs.found == 'true'
+        if: steps.latest_tag.outputs.found == 'true' && env.DISCORD_WEBHOOK_URL != ''
         continue-on-error: true
         run: |
           PAYLOAD=$(jq -n --arg content "$DISCORD_ASSETS" '{ content: $content }')
