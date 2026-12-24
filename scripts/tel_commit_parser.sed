@@ -1,6 +1,6 @@
 #!/bin/sed -Ef
 ### md-to-html: Sed script that converts Markdown to HTML code
-# s/◗//
+# s/◗//g
 /Discord/d
 s/%0A/\n/g
 s/^[-*] /● /
